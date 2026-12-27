@@ -585,6 +585,11 @@ footer.ft { flex:none; padding:5px 14px; font-size:11px; color:var(--html-theme-
           <div class="sum-item" data-summary-item data-info-key="layer:candidates" data-map-legend>
             <div class="row"><input type="checkbox" id="lyCand" checked aria-checked="true"><span class="dot" style="background:#e02b2b"></span><span class="grow">候选点位模板</span><span class="small muted" id="candCount">3</span></div>
             <div class="small muted">商场/社区为模拟位置；校园店为校区中心示例</div>
+            <div id="siteShortcuts" style="display:flex;gap:6px;margin-top:7px">
+              <button type="button" class="btn sm" data-site="campus">校园店</button>
+              <button type="button" class="btn sm" data-site="community">社区店</button>
+              <button type="button" class="btn sm" data-site="mall">商场店</button>
+            </div>
           </div>
           <div class="sum-item" data-summary-item data-info-key="layer:basemap">
             <div class="row"><span class="grow">实景底图</span>
@@ -1183,7 +1188,16 @@ function selectFeature(f){
     const b=document.createElement('button'); b.className='btn sm primary'; b.textContent='使用该点位测算';
     b.onclick=()=>{P.site=f.id.slice(5);syncParamUI();saveLS();renderCalc();switchPage('pageCalc')};card.append(b);
   }
+  if(!map && f.id==="cand-mall")card.insertAdjacentHTML("beforeend",'<div class="small muted">商场店在当前围栏示意图外，可直接使用模板测算。</div>');
   if(infoWin){ infoWin.setContent('<div style="font-size:12.5px;max-width:220px"><b>'+esc(f.n)+'</b>'+(f.c?'<br>'+esc(f.c):'')+'</div>'); infoWin.open(map,[f.x,f.y]); }
+}
+for(const button of document.querySelectorAll("#siteShortcuts button")){
+  button.onclick=()=>{
+    const candidate=candList.find(p=>p.id==="cand-"+button.dataset.site);
+    if(!$("lyCand").checked)$("lyCand").click();
+    if(map)map.setZoomAndCenter(15,[candidate.x,candidate.y]);
+    selectFeature(candidate);
+  };
 }
 function clearSelection(){ selectedId=null; $("selCard").style.display="none"; if(infoWin)infoWin.close(); }
 function focusSite(){ const s=SITES[P.site]; if(map) map.setZoomAndCenter(15,[s.lng,s.lat]); }
@@ -1245,7 +1259,7 @@ function initMap(){
     // 业态结构小条
     bars($("mixBars"), Object.entries(MIX).slice(0,6), {label:"业态结构", padL:64, suffix:" 条"});
   }catch(err){
-    if(map){map.destroy();map=null;} offlineMode(); setMapStatus("底图加载失败，已恢复离线示意图。请检查网络和凭据。",true);
+    if(map){map.destroy();map=null;} window.__map=null;infoWin=null;offlineMode(); setMapStatus("底图加载失败，已恢复离线示意图。请检查网络和凭据。",true);
   }
 }
 function buildCatList(){
