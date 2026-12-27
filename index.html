@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-html-theme="soft">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- HTML_THEME_CSS_START -->
+<style data-html-theme-kit>
+/* Shared page chrome; business/legend colors must keep their semantic meaning. */
+:root, :root[data-html-theme="standard"] {
+  color-scheme: light;
+  --html-theme-bg: #f5f7fa;
+  --html-theme-surface: #ffffff;
+  --html-theme-surface-alt: #eef3f9;
+  --html-theme-text: #1e293b;
+  --html-theme-muted: #596b82;
+  --html-theme-border: #d7e0eb;
+  --html-theme-accent: #1967d2;
+  --html-theme-on-accent: #ffffff;
+}
+:root[data-html-theme="soft"] {
+  color-scheme: light;
+  --html-theme-bg: #f1f3f5;
+  --html-theme-surface: #ffffff;
+  --html-theme-surface-alt: #edf1f5;
+  --html-theme-text: #243044;
+  --html-theme-muted: #667386;
+  --html-theme-border: #d7dee7;
+  --html-theme-accent: #1967d2;
+  --html-theme-on-accent: #ffffff;
+}
+:root[data-html-theme="dark"] {
+  color-scheme: dark;
+  --html-theme-bg: #111a26;
+  --html-theme-surface: #1b2839;
+  --html-theme-surface-alt: #26374b;
+  --html-theme-text: #e8eef6;
+  --html-theme-muted: #b1c1d5;
+  --html-theme-border: #42546b;
+  --html-theme-accent: #94bdff;
+  --html-theme-on-accent: #112849;
+}
+.html-theme-controls {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px;
+  flex: 0 0 auto; padding: 3px; border: 1px solid var(--html-theme-border);
+  border-radius: 9px; background: var(--html-theme-surface);
+  color: var(--html-theme-text); vertical-align: middle;
+}
+.html-theme-controls[hidden] { display: none !important; }
+.html-theme-controls button[data-html-theme-choice] {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 30px; padding: 4px 8px; margin: 0; border: 1px solid transparent;
+  border-radius: 6px; background: transparent; color: var(--html-theme-muted);
+  font: 500 12px/1.25 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  cursor: pointer; white-space: nowrap; box-shadow: none;
+}
+.html-theme-controls button[data-html-theme-choice]:hover {
+  background: var(--html-theme-surface-alt); color: var(--html-theme-text);
+}
+.html-theme-controls button[data-html-theme-choice][aria-pressed="true"] {
+  background: var(--html-theme-surface-alt); color: var(--html-theme-accent);
+  border-color: var(--html-theme-border); font-weight: 700;
+}
+.html-theme-controls button[data-html-theme-choice]:focus-visible {
+  outline: 2px solid var(--html-theme-accent); outline-offset: 2px;
+}
+.html-theme-swatch { width: 9px; height: 9px; border: 1px solid #8796a8; border-radius: 50%; }
+[data-html-theme-choice="standard"] .html-theme-swatch { background: #fff; }
+[data-html-theme-choice="soft"] .html-theme-swatch { background: #d1d6dc; }
+[data-html-theme-choice="dark"] .html-theme-swatch { background: #24364c; }
+.html-theme-controls [data-html-theme-status] { max-width: 230px; font-size: 12px; }
+.html-theme-controls [data-html-theme-status]:empty { display: none; }
+@media (pointer: coarse) {
+  .html-theme-controls button[data-html-theme-choice] { min-height: 40px; }
+}
+@media print { .html-theme-controls { display: none; } }
+</style>
+<!-- HTML_THEME_CSS_END -->
+<!-- HTML_THEME_JS_START -->
+<script data-html-theme-kit>
+/* Inline before page scripts. No storage, SDK loading, or map reconstruction. */
+(function (global) {
+  'use strict';
+  if (global.HTMLTheme) return;
+  var styles = {standard: 'amap://styles/normal', soft: 'amap://styles/whitesmoke', dark: 'amap://styles/dark'};
+  var maps = new Set();
+  var current = 'soft';
+  var failure = '';
+  var doc = global.document;
+
+  function syncControls() {
+    doc.documentElement.setAttribute('data-html-theme', current);
+    doc.querySelectorAll('[data-html-theme-choice]').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.getAttribute('data-html-theme-choice') === current));
+    });
+    doc.querySelectorAll('[data-html-theme-status]').forEach(function (status) { status.textContent = failure; });
+  }
+
+  function styleMap(map) {
+    try { map.setMapStyle(styles[current]); }
+    catch (_) { failure = '底图主题切换失败，请重试；业务数据已保留。'; }
+  }
+
+  function setTheme(theme) {
+    if (!Object.prototype.hasOwnProperty.call(styles, theme)) return false;
+    current = theme;
+    failure = '';
+    maps.forEach(styleMap);
+    syncControls();
+    doc.dispatchEvent(new CustomEvent('htmlthemechange', {detail: {theme: current, mapStyle: styles[current]}}));
+    return !failure;
+  }
+
+  global.HTMLTheme = Object.freeze({
+    setTheme: setTheme,
+    mountMapControls: function (host) {
+      var source = doc.querySelector('[data-map-theme-controls]');
+      if (!source) return function () {};
+      var controls = source.cloneNode(true);
+      controls.removeAttribute('data-map-theme-controls');
+      controls.setAttribute('data-map-tools-theme', '');
+      controls.hidden = false;
+      host.appendChild(controls);
+      syncControls();
+      return function () { controls.remove(); };
+    },
+    bindMap: function (map) {
+      if (!map || typeof map.setMapStyle !== 'function') throw new TypeError('HTMLTheme.bindMap requires a map instance');
+      maps.add(map);
+      styleMap(map);
+      syncControls();
+      return function () { maps.delete(map); };
+    },
+    unbindMap: function (map) { maps.delete(map); }
+  });
+  // Always start in soft, including sandboxed iframe/file previews without storage.
+  syncControls();
+  doc.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('button[data-html-theme-choice]');
+    if (button && button.closest('[data-html-theme-controls]')) setTheme(button.getAttribute('data-html-theme-choice'));
+  }, true); // Capture before MapTools stops clicks from reaching the map.
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', syncControls, {once: true});
+})(window);
+</script>
+<!-- HTML_THEME_JS_END -->
+<title>加盟开店测算台 · 商圈地图版</title>
+<!-- AMAP_MAP_TOOLS_START -->
+<style data-map-tools-kit>
+/* Map camera/measurement controls only. Business panels keep their own owner. */
+.amap-map-tools {
+  --map-tools-size: 36px;
+  position: absolute; top: 12px; left: 12px; z-index: 210;
+  width: var(--map-tools-size); font: 12px/1.5 system-ui, sans-serif;
+  color: var(--html-theme-text, #1e293b);
+}
+.amap-map-tools button {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  width: var(--map-tools-size); height: var(--map-tools-size); min-height: 0;
+  margin: 0; padding: 0; border: 1px solid var(--html-theme-border, #d7e0eb);
+  border-radius: 9px; background: var(--html-theme-surface, #fff);
+  color: inherit; cursor: pointer; font: 600 12px/1 system-ui, sans-serif;
+  box-shadow: 0 2px 8px #15294018; touch-action: manipulation;
+}
+.amap-map-tools button:hover { background: var(--html-theme-surface-alt, #eef3f9); }
+.amap-map-tools .amap-map-tools-toggle { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.amap-map-tools[data-dragging] .amap-map-tools-toggle { cursor: grabbing; }
+.amap-map-tools button:focus-visible { outline: 2px solid var(--html-theme-accent, #1967d2); outline-offset: 2px; }
+.amap-map-tools button[aria-pressed="true"], .amap-map-tools-toggle[aria-expanded="true"] {
+  color: var(--html-theme-accent, #1967d2); background: var(--html-theme-surface-alt, #eef3f9);
+}
+.amap-map-tools button:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+.amap-map-tools svg { width: 19px; height: 19px; pointer-events: none; flex-shrink: 0; }
+.amap-map-tools-panel {
+  box-sizing: border-box;
+  display: grid; grid-template-columns: repeat(2, var(--map-tools-size)); gap: 4px;
+  overflow-y: auto; overscroll-behavior: contain;
+  width: max-content; padding: 5px; margin-top: 6px; border-radius: 12px;
+  background: var(--html-theme-surface, #fff); border: 1px solid var(--html-theme-border, #d7e0eb);
+  box-shadow: 0 4px 18px #15294020;
+}
+.amap-map-tools-panel button { box-shadow: none; border-color: transparent; }
+.amap-map-tools [data-map-tools-theme] {
+  grid-column: 1 / -1; display: grid; gap: 2px; min-width: 0;
+  margin-top: 3px; padding: 5px 0 0; border: 0;
+  border-top: 1px solid var(--html-theme-border, #d7e0eb); border-radius: 0;
+}
+.amap-map-tools [data-map-tools-theme]::before {
+  content: '底图'; padding: 0 5px 2px; font-size: 10px;
+  line-height: 1.4; color: var(--html-theme-muted, #667386);
+}
+.amap-map-tools [data-map-tools-theme] button[data-html-theme-choice] {
+  width: 100%; height: 28px; min-height: 28px; padding: 0 7px;
+  justify-content: flex-start; gap: 6px; border-radius: 6px; font-size: 11px;
+}
+.amap-map-tools [data-map-tools-theme] .html-theme-swatch { width: 8px; height: 8px; flex-shrink: 0; }
+.amap-map-tools [data-map-tools-theme] [data-html-theme-status] { max-width: 76px; overflow-wrap: anywhere; font-size: 10px; }
+.amap-map-tools [hidden] { display: none !important; }
+.amap-map-tools-status {
+  box-sizing: border-box; margin-top: 6px; width: 190px; max-width: calc(100vw - 32px);
+  padding: 7px 9px; border-radius: 8px; background: var(--html-theme-surface, #fff);
+  border: 1px solid var(--html-theme-border, #d7e0eb); box-shadow: 0 2px 8px #15294018;
+}
+.amap-map-tools-status:empty { display: none; }
+@media (pointer: coarse) {
+  .amap-map-tools { --map-tools-size: 44px; }
+  .amap-map-tools [data-map-tools-theme] button[data-html-theme-choice] { height: 40px; }
+}
+@media print { .amap-map-tools { display: none; } }
+</style>
+<script data-map-tools-kit>
+/* Shared AMap JSAPI 2.0 controls; no business data, layer rebuilds, or location requests. */
+(function (global) {
+  'use strict';
+  const bindings = new WeakMap();
+  let serial = 0;
+  const icons = {
+    tools: '<path d="m4 6 8-3 8 3v12l-8 3-8-3Z M12 3v18 M4 10l8 3 8-3"/>',
+    north: '<path d="m12 3 6 17-6-4-6 4Z"/><path d="M12 3v13" stroke="#e35353"/>',
+    plus: '<path d="M12 5v14 M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    ruler: '<path d="m3 15 12-12 6 6-12 12Z M12 6l3 3 M9 9l2 2 M6 12l3 3"/>',
+    clear: '<path d="M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 10v7 M14 10v7"/>',
+    home: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5 M12 17v5 M2 12h5 M17 12h5"/>',
+    full: '<path d="M9 4H4v5 M15 4h5v5 M4 15v5h5 M20 15v5h-5"/>'
+  };
+  function bind(map, options) {
+    if (bindings.has(map)) return bindings.get(map);
+    options = options || {};
+    const container = map.getContainer();
+    const doc = container.ownerDocument;
+    const fullscreenTarget = options.fullscreenTarget || container.closest('[data-map-workspace]') || container;
+    const root = doc.createElement('div');
+    root.className = 'amap-map-tools'; root.setAttribute('data-map-tools', '');
+    const panel = doc.createElement('div');
+    panel.className = 'amap-map-tools-panel'; panel.id = 'amap-map-tools-' + (++serial);
+    panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', '地图操作'); panel.hidden = true;
+    const status = doc.createElement('div');
+    status.className = 'amap-map-tools-status'; status.setAttribute('role', 'status'); status.hidden = true;
+    let disposed = false, expanded = false, measuring = false, loading = false, ruler = null;
+    let token = 0, timer = null, finishTimer = null, hasMeasurement = false;
+    let drag = null, suppressClick = false;
+    const domListeners = [], mapListeners = [];
+    let unmountTheme = () => {};
+    const center = map.getCenter();
+    const initial = {center: [center.lng, center.lat], zoom: map.getZoom(), pitch: map.getPitch(), rotation: map.getRotation()};
+    const sdk = options.AMap || global.AMap;
+    function listen(target, event, handler, capture = false) {
+      target.addEventListener(event, handler, capture); domListeners.push([target, event, handler, capture]);
+    }
+    function fitPosition(left = root.offsetLeft, top = root.offsetTop) {
+      if (disposed || !container.clientWidth || !container.clientHeight) return;
+      panel.style.maxHeight = Math.max(36, container.clientHeight - toggle.offsetHeight -
+        (status.hidden ? 0 : status.offsetHeight + 6) - 22) + 'px';
+      const width = Math.max(toggle.offsetWidth, panel.hidden ? 0 : panel.offsetWidth, status.hidden ? 0 : status.offsetWidth);
+      const height = root.offsetHeight;
+      const maxLeft = Math.max(0, container.clientWidth - width - 8);
+      const maxTop = Math.max(0, container.clientHeight - height - 8);
+      root.style.left = Math.min(maxLeft, Math.max(Math.min(8, maxLeft), left)) + 'px';
+      root.style.top = Math.min(maxTop, Math.max(Math.min(8, maxTop), top)) + 'px';
+      root.style.right = 'auto'; root.style.bottom = 'auto';
+    }
+    function tell(message) { status.textContent = message; status.hidden = !expanded || !message; fitPosition(); }
+    function button(action, label, icon, handler) {
+      const b = doc.createElement('button'); b.type = 'button'; b.title = label;
+      b.setAttribute('aria-label', label); b.setAttribute('data-map-tool', action);
+      if (icon) b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[icon] + '</svg>';
+      else b.textContent = '3D';
+      listen(b, 'click', handler); return b;
+    }
+    function stopMeasure(clear) {
+      ++token; clearTimeout(timer); clearTimeout(finishTimer); loading = false; measuring = false;
+      if (ruler) ruler.turnOff(!!clear);
+      if (clear) hasMeasurement = false;
+      sync();
+    }
+    function setExpanded(value) {
+      expanded = value; panel.hidden = !value; toggle.setAttribute('aria-expanded', String(value));
+      toggle.setAttribute('aria-label', value ? '收起地图工具' : '展开地图工具');
+      toggle.title = (value ? '收起地图工具' : '展开地图工具') + '（拖动可换位置）';
+      if (!value) { stopMeasure(false); tell(''); }
+      else status.hidden = !status.textContent;
+      fitPosition();
+    }
+    const toggle = button('toggle', '展开地图工具', 'tools', event => {
+      if (suppressClick && event.detail !== 0) { suppressClick = false; event.preventDefault(); return; }
+      suppressClick = false; setExpanded(!expanded);
+    });
+    toggle.title = '展开地图工具（拖动可换位置）';
+    toggle.className = 'amap-map-tools-toggle'; toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-controls', panel.id);
+    const north = button('north', '指南针 · 恢复正北', 'north', () => map.setRotation(0));
+    const mode = button('pitch', '切换为 3D 视图', null, () => { map.setPitch(map.getPitch() > 0 ? 0 : (options.pitch || 45)); sync(); });
+    const plus = button('zoom-in', '放大地图', 'plus', () => map.zoomIn());
+    const minus = button('zoom-out', '缩小地图', 'minus', () => map.zoomOut());
+    const measure = button('measure', '测距', 'ruler', () => {
+      if (loading || measuring) { stopMeasure(false); tell('已退出测距，已完成的测距线保留。'); return; }
+      loading = true; sync(); tell('正在加载测距工具…');
+      const current = ++token;
+      function fail() {
+        if (disposed || current !== token) return;
+        stopMeasure(false); tell('测距工具暂不可用，请稍后重试。');
+      }
+      timer = setTimeout(fail, 12000);
+      try {
+        map.plugin(['AMap.RangingTool'], () => {
+          if (disposed || current !== token) return;
+          clearTimeout(timer);
+          try {
+            if (!ruler) { ruler = new sdk.RangingTool(map); ruler.on('end', measurementEnd); }
+            loading = false; measuring = true; hasMeasurement = true;
+            ruler.turnOn(); sync(); tell('点选测距，双击结束；Esc 退出。测量为折线距离。');
+          } catch (_) { fail(); }
+        });
+      } catch (_) { fail(); }
+    });
+    function measurementEnd() {
+      // Let the final map click finish before business click handlers become active again.
+      finishTimer = setTimeout(() => {
+        if (disposed) return;
+        stopMeasure(false); tell('测距完成。可再次测距，或清除测距线。');
+      }, 0);
+    }
+    const clear = button('clear-measure', '清除测距线', 'clear', () => { stopMeasure(true); tell('已清除测距线。'); });
+    const home = button('home', '回到初始视图', 'home', () => {
+      map.setZoomAndCenter(initial.zoom, initial.center); map.setRotation(initial.rotation); map.setPitch(initial.pitch); sync();
+    });
+    const full = button('fullscreen', '全屏地图', 'full', () => {
+      try {
+        const request = doc.fullscreenElement === fullscreenTarget ? doc.exitFullscreen() : fullscreenTarget.requestFullscreen();
+        Promise.resolve(request).catch(() => { if (!disposed) tell('当前窗口无法全屏，请在独立页面中打开。'); });
+      } catch (_) { tell('当前窗口无法全屏，请在独立页面中打开。'); }
+    });
+    full.disabled = !fullscreenTarget.requestFullscreen || doc.fullscreenEnabled === false;
+    if (full.disabled) { full.title = '当前窗口不支持全屏'; full.setAttribute('aria-label', full.title); }
+    function sync() {
+      if (disposed) return;
+      const rotation = map.getRotation();
+      north.firstElementChild.style.transform = 'rotate(' + (-rotation) + 'deg)';
+      north.title = '指南针 · 当前旋转 ' + Math.round(rotation) + '°，点击恢复正北';
+      const flat = map.getPitch() === 0;
+      mode.textContent = flat ? '3D' : '2D'; mode.title = flat ? '切换为 3D 视图' : '切换为 2D 视图';
+      mode.setAttribute('aria-label', mode.title); mode.disabled = options.viewMode === '2D';
+      if (mode.disabled) { mode.title = '此地图仅支持 2D 视图'; mode.setAttribute('aria-label', mode.title); }
+      const range = map.getZooms(), zoom = map.getZoom();
+      plus.disabled = zoom >= range[1]; minus.disabled = zoom <= range[0];
+      measure.setAttribute('aria-pressed', String(measuring || loading));
+      measure.title = loading ? '取消加载测距工具' : measuring ? '退出测距' : '测距';
+      measure.setAttribute('aria-label', measure.title); clear.disabled = !hasMeasurement;
+      full.setAttribute('aria-pressed', String(doc.fullscreenElement === fullscreenTarget));
+      if (!full.disabled) { full.title = doc.fullscreenElement === fullscreenTarget ? '退出全屏' : '全屏地图'; full.setAttribute('aria-label', full.title); }
+    }
+    panel.append(north, mode, plus, minus, measure, clear, home, full); root.append(toggle, panel, status);
+    if (global.HTMLTheme && global.HTMLTheme.mountMapControls) {
+      unmountTheme = global.HTMLTheme.mountMapControls(panel);
+    }
+    listen(toggle, 'pointerdown', event => {
+      if (drag || event.button !== 0 || event.isPrimary === false) return;
+      suppressClick = false;
+      const bounds = container.getBoundingClientRect();
+      drag = {id:event.pointerId, x:event.clientX, y:event.clientY, left:root.offsetLeft, top:root.offsetTop,
+        scaleX:bounds.width / container.clientWidth || 1, scaleY:bounds.height / container.clientHeight || 1, moved:false};
+      if (toggle.setPointerCapture) toggle.setPointerCapture(event.pointerId);
+    });
+    listen(doc, 'pointermove', event => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      drag.moved = true; root.setAttribute('data-dragging', 'true');
+      event.preventDefault(); event.stopPropagation();
+      fitPosition(drag.left + dx / drag.scaleX, drag.top + dy / drag.scaleY);
+    }, true);
+    function endDrag(event) {
+      if (!drag || event.pointerId !== drag.id) return;
+      const previous = drag; drag = null;
+      suppressClick = previous.moved; root.removeAttribute('data-dragging');
+      if (previous.moved) { event.preventDefault(); event.stopPropagation(); }
+      if (toggle.hasPointerCapture && toggle.hasPointerCapture(previous.id)) toggle.releasePointerCapture(previous.id);
+    }
+    listen(doc, 'pointerup', endDrag, true);
+    listen(doc, 'pointercancel', endDrag, true);
+    listen(toggle, 'lostpointercapture', endDrag);
+    ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'dblclick', 'wheel', 'contextmenu']
+      .forEach(event => listen(root, event, e => e.stopPropagation()));
+    listen(doc, 'pointerdown', e => { if (expanded && !measuring && !loading && !root.contains(e.target)) setExpanded(false); });
+    listen(root, 'keydown', e => {
+      if (e.key !== 'Escape') e.stopPropagation();
+    });
+    listen(doc, 'keydown', e => {
+      if (e.key === 'Escape' && expanded) { e.preventDefault(); setExpanded(false); tell('已退出测距。'); toggle.focus(); }
+    });
+    listen(doc, 'fullscreenchange', () => { sync(); map.resize(); fitPosition(); });
+    if (global.addEventListener) listen(global, 'resize', () => fitPosition());
+    ['zoomchange', 'rotatechange', 'pitchchange'].forEach(event => { map.on(event, sync); mapListeners.push([event, sync]); });
+    container.appendChild(root); sync(); fitPosition();
+    const resizeObserver = global.ResizeObserver ? new global.ResizeObserver(() => fitPosition()) : null;
+    if (resizeObserver) resizeObserver.observe(container);
+    const api = {
+      isMeasuring: () => measuring || loading,
+      destroy: () => {
+        if (disposed) return;
+        stopMeasure(true); disposed = true;
+        if (drag && toggle.hasPointerCapture && toggle.hasPointerCapture(drag.id)) toggle.releasePointerCapture(drag.id);
+        drag = null;
+        if (resizeObserver) resizeObserver.disconnect();
+        if (ruler) ruler.off('end', measurementEnd);
+        domListeners.forEach(([target, event, handler, capture]) => target.removeEventListener(event, handler, capture));
+        mapListeners.forEach(([event, handler]) => map.off(event, handler));
+        unmountTheme(); root.remove(); bindings.delete(map);
+      }
+    };
+    bindings.set(map, api); return api;
+  }
+  global.MapTools = {
+    bind,
+    unbind: map => { const binding = bindings.get(map); if (binding) binding.destroy(); },
+    isMeasuring: map => { const binding = bindings.get(map); return !!binding && binding.isMeasuring(); }
+  };
+})(window);
+</script>
+<!-- AMAP_MAP_TOOLS_END -->
+<!-- HTML_THEME_CONTROLS_START -->
+<div class="html-theme-controls" data-html-theme-controls hidden data-map-theme-controls role="group" aria-label="页面主题">
+  <button type="button" data-html-theme-choice="soft" aria-pressed="true"><span class="html-theme-swatch" aria-hidden="true"></span>浅灰</button>
+  <button type="button" data-html-theme-choice="standard" aria-pressed="false"><span class="html-theme-swatch" aria-hidden="true"></span>标准</button>
+  <button type="button" data-html-theme-choice="dark" aria-pressed="false"><span class="html-theme-swatch" aria-hidden="true"></span>深色</button>
+  <span data-html-theme-status role="status" aria-live="polite"></span>
+</div>
+<!-- HTML_THEME_CONTROLS_END -->
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body { background: var(--html-theme-bg); color: var(--html-theme-text);
+  font-family: "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif; font-size: 14px; line-height: 1.55;
+  display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+header.topbar { display:flex; align-items:center; gap:10px; padding:8px 14px; flex:none;
+  background: var(--html-theme-surface); border-bottom:1px solid var(--html-theme-border); }
+.brand { font-weight:700; font-size:15.5px; white-space:nowrap; }
+.brand small { font-weight:400; color:var(--html-theme-muted); font-size:11.5px; margin-left:6px; }
+nav.tabs { display:flex; gap:4px; flex-wrap:wrap; }
+nav.tabs button { border:1px solid var(--html-theme-border); background:var(--html-theme-surface-alt); color:var(--html-theme-text);
+  border-radius:8px; padding:5px 12px; font-size:12.5px; cursor:pointer; }
+nav.tabs button.on { background:var(--html-theme-accent); color:var(--html-theme-on-accent); border-color:var(--html-theme-accent); }
+.topbar .spacer { flex:1; }
+.flag { font-size:11.5px; color:var(--html-theme-muted); border:1px dashed var(--html-theme-border); border-radius:6px; padding:2px 8px; white-space:nowrap; }
+main.pages { flex:1; min-height:0; position:relative; }
+.page { position:absolute; inset:0; display:none; min-height:0; }
+.page.on { display:flex; }
+/* ---- map workspace ---- */
+#pageMap { flex-direction:column; }
+main[data-map-workspace] { position:relative; flex:1; min-height:0; display:flex; }
+#map { flex:1; min-width:0; height:100%; }
+button[data-map-summary-toggle] { position:absolute; top:10px; right:10px; z-index:120;
+  border:1px solid var(--html-theme-border); background:var(--html-theme-surface); color:var(--html-theme-text);
+  border-radius:8px; padding:5px 10px; font-size:12px; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.15); }
+aside#mapSummary { width:308px; flex:none; height:100%; overflow-y:auto; background:var(--html-theme-surface);
+  border-left:1px solid var(--html-theme-border); padding:12px; }
+aside#mapSummary.collapsed { display:none; }
+aside#mapSummary h3 { font-size:12.5px; color:var(--html-theme-muted); margin:10px 0 6px; text-transform:none; }
+.sum-item { border:1px solid var(--html-theme-border); border-radius:8px; padding:8px 10px; margin-bottom:8px;
+  background:var(--html-theme-surface-alt); font-size:12.5px; }
+.sum-item .row { display:flex; align-items:center; gap:8px; }
+.sum-item .grow { flex:1; }
+.dot { width:10px; height:10px; border-radius:50%; display:inline-block; flex:none; }
+.cat-list label { display:flex; align-items:center; gap:7px; padding:2.5px 0; cursor:pointer; }
+.cat-list .cnt { margin-left:auto; color:var(--html-theme-muted); font-variant-numeric:tabular-nums; }
+.muted { color:var(--html-theme-muted); } .small { font-size:11.5px; }
+.map-status { position:absolute; left:50%; top:14px; transform:translateX(-50%); z-index:130;
+  background:var(--html-theme-surface); border:1px solid var(--html-theme-border); border-radius:8px;
+  padding:6px 14px; font-size:12.5px; box-shadow:0 1px 6px rgba(0,0,0,.18); max-width:80%; }
+.map-status.err { border-color:#c0392b; color:#c0392b; }
+#selCard { position:absolute; left:12px; bottom:12px; z-index:120; width:270px; display:none;
+  background:var(--html-theme-surface); border:1px solid var(--html-theme-border); border-radius:10px;
+  padding:10px 12px; font-size:12.5px; box-shadow:0 2px 8px rgba(0,0,0,.2); }
+#selCard b { font-size:13.5px; }
+#selCard .x { float:right; cursor:pointer; border:none; background:none; color:var(--html-theme-muted); font-size:14px; }
+.btn { border:1px solid var(--html-theme-border); background:var(--html-theme-surface-alt); color:var(--html-theme-text);
+  border-radius:8px; padding:6px 12px; font-size:12.5px; cursor:pointer; }
+.btn.primary { background:var(--html-theme-accent); color:var(--html-theme-on-accent); border-color:var(--html-theme-accent); }
+.btn.sm { padding:3px 9px; font-size:12px; }
+/* ---- generic panels ---- */
+.split { display:grid; grid-template-columns:330px 300px 1fr; width:100%; min-height:0; }
+aside.chat, aside.params { border-right:1px solid var(--html-theme-border); background:var(--html-theme-surface); display:flex; flex-direction:column; min-height:0; }
+.panel-title { padding:9px 13px; font-weight:600; border-bottom:1px solid var(--html-theme-border); font-size:13px; flex:none; }
+.chat-log { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:9px; }
+.msg { max-width:94%; border-radius:10px; padding:7px 11px; font-size:12.8px; white-space:pre-wrap; word-break:break-word; }
+.msg.bot { background:var(--html-theme-surface-alt); border:1px solid var(--html-theme-border); align-self:flex-start; }
+.msg.user { background:var(--html-theme-accent); color:var(--html-theme-on-accent); align-self:flex-end; }
+.quick { display:flex; flex-wrap:wrap; gap:6px; align-self:flex-start; }
+.chip { border:1px solid var(--html-theme-accent); color:var(--html-theme-accent); background:var(--html-theme-surface);
+  border-radius:999px; padding:3px 11px; font-size:12px; cursor:pointer; }
+.chat-input { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--html-theme-border); flex:none; }
+.chat-input input { flex:1; border:1px solid var(--html-theme-border); border-radius:8px; padding:7px 10px;
+  background:var(--html-theme-surface-alt); color:var(--html-theme-text); font-size:13px; }
+.params-scroll { flex:1; overflow-y:auto; padding:12px 13px; }
+fieldset { border:1px solid var(--html-theme-border); border-radius:8px; padding:9px 11px; margin-bottom:11px; }
+legend { font-size:12px; font-weight:600; padding:0 5px; color:var(--html-theme-muted); }
+.frow { display:grid; grid-template-columns:92px 1fr; align-items:center; gap:7px; margin-bottom:6px; }
+.frow label { font-size:12px; color:var(--html-theme-muted); }
+.frow input, .frow select { width:100%; border:1px solid var(--html-theme-border); border-radius:6px; padding:4px 7px;
+  background:var(--html-theme-surface-alt); color:var(--html-theme-text); font-size:12.5px; }
+.seg { display:flex; gap:4px; }
+.seg button { flex:1; border:1px solid var(--html-theme-border); background:var(--html-theme-surface-alt); color:var(--html-theme-text);
+  border-radius:6px; padding:4px 0; font-size:11.5px; cursor:pointer; }
+.seg button.on { background:var(--html-theme-accent); color:var(--html-theme-on-accent); border-color:var(--html-theme-accent); }
+.work { min-width:0; min-height:0; display:flex; flex-direction:column; }
+.subtabs { display:flex; gap:4px; padding:8px 12px; border-bottom:1px solid var(--html-theme-border); flex:none; flex-wrap:wrap; background:var(--html-theme-surface); }
+.subtabs button { border:1px solid var(--html-theme-border); background:var(--html-theme-surface-alt); color:var(--html-theme-text);
+  border-radius:7px; padding:4px 11px; font-size:12px; cursor:pointer; }
+.subtabs button.on { background:var(--html-theme-accent); color:var(--html-theme-on-accent); border-color:var(--html-theme-accent); }
+.work-scroll { flex:1; overflow-y:auto; padding:14px 16px 40px; }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:12px; }
+.kpi { background:var(--html-theme-surface); border:1px solid var(--html-theme-border); border-radius:8px; padding:10px 12px; }
+.kpi .v { font-size:21px; font-weight:700; color:var(--html-theme-accent); }
+.kpi .l { font-size:11.5px; color:var(--html-theme-muted); }
+.card { background:var(--html-theme-surface); border:1px solid var(--html-theme-border); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+.card h3 { font-size:14px; margin-bottom:8px; }
+table { width:100%; border-collapse:collapse; font-size:12.5px; }
+th,td { border-bottom:1px solid var(--html-theme-border); padding:6px 8px; text-align:left; }
+th { background:var(--html-theme-surface-alt); white-space:nowrap; }
+td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; }
+.tag { display:inline-block; border-radius:4px; padding:0 7px; font-size:11px; border:1px solid var(--html-theme-border);
+  background:var(--html-theme-surface-alt); color:var(--html-theme-muted); }
+.tag.real { color:#0a8f4d; border-color:#0a8f4d; } .tag.sim { color:#b26a00; border-color:#b26a00; }
+.callout { border:1px solid var(--html-theme-border); border-left:4px solid var(--html-theme-accent);
+  background:var(--html-theme-surface-alt); border-radius:8px; padding:10px 13px; margin:8px 0; font-size:12.8px; }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+svg.chart { width:100%; height:auto; display:block; }
+svg.chart text { fill:var(--html-theme-text); font-size:11.5px; }
+svg.chart .lm { fill:var(--html-theme-muted); }
+svg.chart .ax { stroke:var(--html-theme-border); }
+svg.chart .gd { stroke:var(--html-theme-border); stroke-dasharray:3 3; opacity:.6; }
+.bar-a { fill:var(--html-theme-accent); } .bar-b { fill:var(--html-theme-accent); opacity:.45; }
+ul,ol { padding-left:20px; } li { margin-bottom:4px; font-size:12.8px; }
+dialog { border:1px solid var(--html-theme-border); border-radius:12px; background:var(--html-theme-surface); color:var(--html-theme-text);
+  padding:18px 20px; max-width:420px; }
+dialog::backdrop { background:rgba(0,0,0,.4); }
+footer.ft { flex:none; padding:5px 14px; font-size:11px; color:var(--html-theme-muted);
+  border-top:1px solid var(--html-theme-border); background:var(--html-theme-surface); }
+@media (max-width:900px){
+  .split { grid-template-columns:1fr; overflow-y:auto; }
+  aside.chat{max-height:44vh;} aside.params{max-height:40vh;}
+  aside#mapSummary { position:absolute; right:0; top:0; z-index:110; width:min(300px,86vw); box-shadow:-2px 0 10px rgba(0,0,0,.2); }
+  .grid2 { grid-template-columns:1fr; }
+}
+</style>
+
+<style>
+#offline{position:relative;flex:1;min-width:0;overflow:hidden;background-color:#f4f8fb;background-image:linear-gradient(#dbe7ef88 1px,transparent 1px),linear-gradient(90deg,#dbe7ef88 1px,transparent 1px);background-size:34px 34px;color:#173750}
+#offline svg{height:100%;width:100%}#offline circle[data-id]{cursor:pointer}#offline circle[data-id]:hover{stroke:#002c54;stroke-width:2.5px}
+#offline .note{position:absolute;left:22px;top:22px;padding:13px 18px;background:#fffefefa;border:1px solid #d9e4ed;border-radius:12px;line-height:1.8;font-size:12px;box-shadow:0 3px 14px #1546680a}
+#offline .note b{font-size:17px}#keys input{display:block;width:100%;padding:8px;border:1px solid #aec1d2;border-radius:6px;margin:6px 0 14px}#keys p{font-size:13px}#keys{max-width:min(430px,95vw)}
+@media(max-width:1100px){.topbar .flag{display:none}}@media(max-width:850px){header.topbar{flex-wrap:wrap}#offline .note{left:5px;top:5px;padding:6px;font-size:10px}#offline .note b{font-size:12px}}
+</style></head>
+<body>
+<header class="topbar">
+  <div class="brand">加盟开店测算台<small>商圈地图版 · 原型</small></div>
+  <nav class="tabs" id="navTabs">
+    <button data-page="pageMap" class="on">商圈地图</button>
+    <button data-page="pageCalc">投资测算</button>
+    <button data-page="pageCrowd">客群画像</button>
+    <button data-page="pageHistory">长期记录</button>
+    <button data-page="pageTrace">数据溯源</button>
+  </nav>
+  <div class="spacer"></div>
+  <button class="btn sm" id="connect">连接高德地图</button><span class="flag">演示样本与模拟参数 · 仅供决策参考</span>
+</header>
+
+<main class="pages">
+  <!-- ============ 地图 ============ -->
+  <section class="page on" id="pageMap">
+    <main data-map-workspace>
+      <div id="map" data-map-primary hidden></div><div id="offline"></div>
+      <div class="map-status" id="mapStatus">地图加载中…</div>
+      <button type="button" data-map-summary-toggle aria-controls="mapSummary" aria-expanded="true" id="sumToggle">收起汇总区</button>
+      <aside id="mapSummary" data-map-summary data-map-persistent-info>
+        <section data-summary-group="data-layers">
+          <h3>数据图层</h3>
+          <div class="sum-item" data-summary-item data-info-key="layer:stores" data-map-legend>
+            <div class="row"><input type="checkbox" id="lyStores" checked aria-checked="true"><span class="grow"><b>餐饮门店点位</b></span><span class="small muted" id="storesCount">初始化中</span></div>
+            <div class="small muted" style="margin:4px 0">按业态分类筛选（演示样本 · 671家）</div>
+            <div class="cat-list" id="catList"></div>
+          </div>
+          <div class="sum-item" data-summary-item data-info-key="layer:fence" data-map-legend>
+            <div class="row"><input type="checkbox" id="lyFence" checked aria-checked="true"><span class="dot" style="background:#1a73e8"></span><span class="grow">分析围栏（校区中心 1 公里）</span></div>
+          </div>
+          <div class="sum-item" data-summary-item data-info-key="layer:candidates" data-map-legend>
+            <div class="row"><input type="checkbox" id="lyCand" checked aria-checked="true"><span class="dot" style="background:#e02b2b"></span><span class="grow">候选点位模板</span><span class="small muted" id="candCount">3</span></div>
+            <div class="small muted">商场/社区为模拟位置；校园店为校区中心示例</div>
+          </div>
+          <div class="sum-item" data-summary-item data-info-key="layer:basemap">
+            <div class="row"><span class="grow">实景底图</span>
+              <select id="baseSel" style="font-size:12px;padding:2px 6px;border:1px solid var(--html-theme-border);border-radius:6px;background:var(--html-theme-surface);color:var(--html-theme-text)">
+                <option value="vec">街道图</option><option value="sat">卫星实景</option><option value="satroad">卫星+路网</option>
+              </select></div>
+            <div class="small muted">切换卫星图可查看实际周遭环境（需联网）</div>
+          </div>
+        </section>
+        <section data-summary-group="business-strategy">
+          <h3>业务策略</h3>
+          <div class="sum-item" data-summary-item data-info-key="strategy:competition">
+            <b>竞争折减规则</b>
+            <div class="small muted">转化率 × 1/(1+同品类门店数/饱和系数)，品类饱和系数见测算页；筛选仅影响展示，测算使用点位模板。</div>
+          </div>
+          <div class="sum-item" data-summary-item data-info-key="strategy:profile">
+            <b>客群适配规则</b>
+            <div class="small muted">19–29岁占60.9%、大众消费为主（样本画像）→ 平价快餐/茶饮/小吃适配度高；高客单业态需谨慎。</div>
+          </div>
+        </section>
+        <section data-summary-group="output-results">
+          <h3>产出结果</h3>
+          <div class="sum-item" data-summary-item data-info-key="result:category-mix">
+            <b>业态结构（记录数口径）</b>
+            <div id="mixBars"></div>
+            <div class="small muted">678条记录/671家去重门店；中餐类占56.3%</div>
+          </div>
+          <div class="sum-item" data-summary-item data-info-key="result:current-calc">
+            <b>当前测算结论</b>
+            <div id="mapCalcLine" class="small">尚未生成，请到「投资测算」页。</div>
+            <button class="btn sm primary" id="goCalc" style="margin-top:6px">去测算</button>
+          </div>
+        </section>
+      </aside>
+      <div id="selCard"></div>
+    </main>
+  </section>
+
+  <!-- ============ 测算 ============ -->
+  <section class="page" id="pageCalc">
+    <div class="split">
+      <aside class="chat">
+        <div class="panel-title">对话助手</div>
+        <div class="chat-log" id="chatLog"></div>
+        <div class="chat-input"><input id="chatText" placeholder="如：在南京开个奶茶店，预算40万"><button class="btn primary" id="chatSend">发送</button></div>
+      </aside>
+      <aside class="params">
+        <div class="panel-title">参数面板 <span class="muted small">改动即时重算</span></div>
+        <div class="params-scroll" id="paramBox"></div>
+      </aside>
+      <div class="work">
+        <div class="subtabs" id="calcTabs">
+          <button data-w="wOverview" class="on">总览判断</button>
+          <button data-w="wInvest">投入测算</button>
+          <button data-w="wRevenue">营收预估</button>
+          <button data-w="wSens">敏感性</button>
+          <button data-w="wCompare">方案与版本</button>
+        </div>
+        <div class="work-scroll">
+          <div id="wOverview"></div>
+          <div id="wInvest" hidden></div>
+          <div id="wRevenue" hidden></div>
+          <div id="wSens" hidden></div>
+          <div id="wCompare" hidden></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 客群画像 ============ -->
+  <section class="page" id="pageCrowd">
+    <div class="work" style="width:100%"><div class="work-scroll" id="crowdBox"></div></div>
+  </section>
+
+  <!-- ============ 长期记录 ============ -->
+  <section class="page" id="pageHistory">
+    <div class="work" style="width:100%"><div class="work-scroll" id="histBox"></div></div>
+  </section>
+
+  <!-- ============ 溯源 ============ -->
+  <section class="page" id="pageTrace">
+    <div class="work" style="width:100%"><div class="work-scroll" id="traceBox"></div></div>
+  </section>
+</main>
+
+<footer class="ft">测算含模拟假设，不构成投资建议；演示样本：围栏 POI 与到达客群画像（2026-12-19～12-25）。高德底图与卫星影像需联网配置。</footer>
+
+<dialog id="keys"><form id="credentials" autocomplete="off">
+<h3>连接高德地图</h3><p>使用自己的 Web 端（JS API）凭据。仅用于本次加载，刷新后清除。</p>
+<label>Key<input type="password" id="ak" required autocomplete="off"></label>
+<label>安全密钥（如有）<input type="password" id="sc" autocomplete="off"></label>
+<button type="button" id="cancelKeys" class="btn">取消</button> <button class="btn primary">加载底图</button>
+</form></dialog><dialog id="confirmDlg"><div id="dlgText" style="margin-bottom:14px;font-size:13px"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="dlgNo">取消</button><button class="btn primary" id="dlgYes">确认</button></div>
+</dialog>
+
+<script id="bizData" type="application/json">{"pois":[{"id":"B001904CD3","n":"大东北菜馆(花园路店)","c":"中餐厅","x":118.825287,"y":32.079256},{"id":"B0FFF9ZTDH","n":"四哥东北盆菜(锁金六村店)","c":"中餐厅","x":118.818713,"y":32.070124},{"id":"B0FFHQF8FW","n":"1898龙江宴东北菜(花园路店)","c":"中餐厅","x":118.826242,"y":32.07651},{"id":"B001911R4V","n":"CoCo都可(锁金村)","c":"冷饮店","x":118.813698,"y":32.073629},{"id":"B0FFFVUZY4","n":"品味豆花(南林大店)","c":"冷饮店","x":118.816332,"y":32.073973},{"id":"B0FFHMRBGH","n":"CoCo都可(锁金村二店)","c":"冷饮店","x":118.814079,"y":32.071494},{"id":"B0FFIRFPD4","n":"1点点(锁金南路店)","c":"冷饮店","x":118.814063,"y":32.071477},{"id":"B0FFMATW55","n":"1点点(花园路店)","c":"冷饮店","x":118.821861,"y":32.082759},{"id":"B0H1XU5317","n":"蜜雪冰城(常发广场外,游乐场旁边)","c":"冷饮店","x":118.811175,"y":32.085375},{"id":"B0H3ZOHVP8","n":"蜜雪冰城(锁金村10号蔓舍酒店东20米)","c":"冷饮店","x":118.813755,"y":32.071438},{"id":"B0I2PRPXPI","n":"茉酸奶( 南京常发广场店 )","c":"冷饮店","x":118.810925,"y":32.085875},{"id":"B0I3MYNTHS","n":"厝内小眷村(锁金二村店)","c":"冷饮店","x":118.813635,"y":32.073392},{"id":"B0J2AA0URT","n":"一真美食(常发广场店)","c":"冷饮店","x":118.81062,"y":32.085767},{"id":"B0JDBSEVLK","n":"淡马茶坊(常发广场店)","c":"冷饮店","x":118.810628,"y":32.085696},{"id":"B0JKMHJEUI","n":"CHAGEE霸王茶姬(江苏南京玄武六角广场店)","c":"冷饮店","x":118.810578,"y":32.08079},{"id":"B0JKRSVQMO","n":"奈雪的茶(六角广场店)","c":"冷饮店","x":118.810625,"y":32.080775},{"id":"B0K1V7P6S7","n":"喜茶(南京林业大学东门店)","c":"冷饮店","x":118.824229,"y":32.078715},{"id":"B0KARHDZX0","n":"茶颜悦色(常发广场店)","c":"冷饮店","x":118.810724,"y":32.085078},{"id":"B0KAVZEDEP","n":"蜜雪冰城(六角广场店)","c":"冷饮店","x":118.810594,"y":32.080623},{"id":"B0L01AFCEZ","n":"Yes Lemon就是柠·手打柠檬茶(红山耀市店)","c":"冷饮店","x":118.811183,"y":32.084038},{"id":"B0L1R7B2GJ","n":"Drink me eat me 吃我喝我","c":"冷饮店","x":118.816697,"y":32.074337},{"id":"B0L26CEW1I","n":"1点点(新庄校区南京林业大学店)","c":"冷饮店","x":118.818929,"y":32.078523},{"id":"B0LAYC0865","n":"YooYoo希腊酸奶碗·减脂(冷萃酸奶·花园路店)","c":"冷饮店","x":118.823225,"y":32.078875},{"id":"B0M0ROSRIT","n":"渣男.手打柠檬茶","c":"冷饮店","x":118.812975,"y":32.082125},{"id":"B0M3MMY12M","n":"MURVEY·LF·蔓味轻食(林业大学店)","c":"冷饮店","x":118.817625,"y":32.070675},{"id":"B0MA9LAVI0","n":"沪上阿姨(南京国际博览中心店)","c":"冷饮店","x":118.809828,"y":32.073619},{"id":"B0MACCWG84","n":"轻甜茶季(南京林业大学)","c":"冷饮店","x":118.813925,"y":32.080475},{"id":"B0MKC5LMWN","n":"喜茶","c":"冷饮店","x":118.812983,"y":32.082142},{"id":"B0MRJ76KE4","n":"甜野糖水(常发广场店)","c":"冷饮店","x":118.811175,"y":32.085225},{"id":"B0MU3DNZX9","n":"茶百道(南京林业大学新庄校区店)","c":"冷饮店","x":118.818807,"y":32.078486},{"id":"B0JK3DC547","n":"拾叁茶(六角广场店)","c":"休闲餐饮","x":118.810528,"y":32.08048},{"id":"B0K16GV30Q","n":"luckin coffee 瑞幸咖啡(锁金村68号院店)","c":"休闲餐饮","x":118.816575,"y":32.071293},{"id":"B0K2C760OP","n":"Sining.L爆蛋吐司&咖啡(花园路店)","c":"休闲餐饮","x":118.822938,"y":32.083755},{"id":"B0KA5RFPFM","n":"伟伟冰酒酿(南京林业大学)","c":"休闲餐饮","x":118.824049,"y":32.07868},{"id":"B0MBDAG0EP","n":"瑞幸咖啡(红山耀市店)","c":"休闲餐饮","x":118.811225,"y":32.084025},{"id":"B0019076EL","n":"香菇松子烤鸭(花园路店)","c":"餐饮相关","x":118.823553,"y":32.081095},{"id":"B00190B7GD","n":"非常可口鱿鱼(锁金村店)","c":"餐饮相关","x":118.813863,"y":32.071286},{"id":"B001911LJK","n":"紫燕百味鸡(玄武锁金南路店)","c":"餐饮相关","x":118.813898,"y":32.07145},{"id":"B001911Z3D","n":"鸡蛋灌饼","c":"餐饮相关","x":118.817702,"y":32.075926},{"id":"B001912J4Z","n":"桂花鸭花园路店","c":"餐饮相关","x":118.824541,"y":32.079466},{"id":"B0FFF9ZSXZ","n":"赵明鸡蛋馅饼(锁金村店)","c":"餐饮相关","x":118.818326,"y":32.070938},{"id":"B0FFF9ZSYB","n":"和善园(南京锁金村店)","c":"餐饮相关","x":118.818517,"y":32.071016},{"id":"B0FFF9ZSYG","n":"文青汤包店(锁金村店)","c":"餐饮相关","x":118.818426,"y":32.07079},{"id":"B0FFFA065P","n":"小天希卤菜(锁金村店)","c":"餐饮相关","x":118.815622,"y":32.072261},{"id":"B0FFFVW9AZ","n":"京华汤包(锁金二店)","c":"餐饮相关","x":118.813377,"y":32.073345},{"id":"B0FFGWF0BX","n":"飞琼阁面点(锁金东路锁金村店)","c":"餐饮相关","x":118.818594,"y":32.07141},{"id":"B0FFH0SVJY","n":"张政卤菜店锁金总店","c":"餐饮相关","x":118.819174,"y":32.071198},{"id":"B0FFH2VT8T","n":"小豆现磨豆浆吧(锁金村店)","c":"餐饮相关","x":118.818396,"y":32.070878},{"id":"B0FFH3M0MY","n":"天津童子鸡(锁金东路)","c":"餐饮相关","x":118.819019,"y":32.071106},{"id":"B0FFH6FMVJ","n":"陈林鸭子店(锁金十三中学店)","c":"餐饮相关","x":118.818355,"y":32.070975},{"id":"B0FFH74WYE","n":"德裕祥盐水鸭","c":"餐饮相关","x":118.813364,"y":32.073547},{"id":"B0FFI5C2MB","n":"旧货市场早点","c":"餐饮相关","x":118.822821,"y":32.08319},{"id":"B0FFIMI922","n":"香酥炸鸡店(锁金北路店)","c":"餐饮相关","x":118.81662,"y":32.074867},{"id":"B0FFJ0AOCS","n":"桥头排骨(常发广场店)","c":"餐饮相关","x":118.811705,"y":32.08534},{"id":"B0FFJ7WPF4","n":"大脸鸡排(常发广场店)","c":"餐饮相关","x":118.81095,"y":32.085172},{"id":"B0FFJ7Y80M","n":"熊姬手作鲜茶(林业大学店)","c":"餐饮相关","x":118.819141,"y":32.078207},{"id":"B0FFJAFJOG","n":"高岗里小马牛肉面(锁金村店)","c":"餐饮相关","x":118.813275,"y":32.073296},{"id":"B0FFK6G3XS","n":"瑞幸咖啡(紫金联合立方店)","c":"餐饮相关","x":118.807233,"y":32.079394},{"id":"B0FFKUNOHI","n":"1977烤肉(锁金村店)","c":"餐饮相关","x":118.818728,"y":32.0701},{"id":"B0FFKVS3UK","n":"八戒烤蹄(南林店)","c":"餐饮相关","x":118.823429,"y":32.078901},{"id":"B0FFKZ7FH5","n":"香酥鸡蛋灌饼(锁金村)","c":"餐饮相关","x":118.815371,"y":32.07291},{"id":"B0FFL0I84O","n":"CoCo都可茶饮(锁金村店)","c":"餐饮相关","x":118.81804,"y":32.07588},{"id":"B0FFL7DA64","n":"瑞幸咖啡(南京林业大学店)","c":"餐饮相关","x":118.824109,"y":32.079019},{"id":"B0G23RCF1B","n":"水西门老卤鸭","c":"餐饮相关","x":118.823724,"y":32.080987},{"id":"B0G39LPL5C","n":"徐州地锅(锁金村店)","c":"餐饮相关","x":118.813173,"y":32.073292},{"id":"B0GR7ZHSRG","n":"苏糯粑粑坊(锁金村店)","c":"餐饮相关","x":118.817981,"y":32.073599},{"id":"B0H2AD4GWB","n":"茶百道(锁金村店)","c":"餐饮相关","x":118.81393,"y":32.071423},{"id":"B0HAXXPRVZ","n":"吴氏山东杂粮煎饼(锁金南路店)","c":"餐饮相关","x":118.814169,"y":32.071377},{"id":"B0HBTA33K5","n":"小竹林烧烤","c":"餐饮相关","x":118.812922,"y":32.073522},{"id":"B0I1L9K5A7","n":"鸡鸣汤包(花园路7号小区店)","c":"餐饮相关","x":118.824815,"y":32.079826},{"id":"B0I3SRXCQ0","n":"炸鸡翁(花园路店)","c":"餐饮相关","x":118.824762,"y":32.079945},{"id":"B0IATGKM9W","n":"缙云烧饼(锁金南路店)","c":"餐饮相关","x":118.813823,"y":32.071284},{"id":"B0IBFU18B7","n":"小孙鸭子店","c":"餐饮相关","x":118.81497,"y":32.071715},{"id":"B0ID7U97J4","n":"世响酥饼","c":"餐饮相关","x":118.818424,"y":32.07067},{"id":"B0J0T5UQBN","n":"蜜雪冰城(南京林业大学香樟园店)","c":"餐饮相关","x":118.81773,"y":32.075885},{"id":"B0J2R5U86S","n":"沪上阿姨·精选茶饮(玄武南京林业大学店)","c":"餐饮相关","x":118.817475,"y":32.07617},{"id":"B0J3ZUYJS1","n":"明珠記盐水鸭&猪头肉","c":"餐饮相关","x":118.813375,"y":32.073325},{"id":"B0JAOHWVS0","n":"香港肥锅港式米线(南京玄武林业大学店)","c":"餐饮相关","x":118.817825,"y":32.075875},{"id":"B0JAR94Z0G","n":"唐奶奶酒酿圆子豆花钵钵鸡","c":"餐饮相关","x":118.818708,"y":32.070211},{"id":"B0JDUUUG28","n":"Tims天好咖啡(铁塔广场店)","c":"餐饮相关","x":118.815594,"y":32.08528},{"id":"B0JK7UGWTI","n":"蛙喔牛蛙(南京六角店)","c":"餐饮相关","x":118.811365,"y":32.081078},{"id":"B0JK95FG4I","n":"正新鸡排(六角广场店)","c":"餐饮相关","x":118.810225,"y":32.080475},{"id":"B0JKFG1AFY","n":"寻渔道鱼虾争艳(六角广场店)","c":"餐饮相关","x":118.810071,"y":32.080565},{"id":"B0JR9CHQIB","n":"陈桥烤鸭(锁金南路店)","c":"餐饮相关","x":118.817996,"y":32.070881},{"id":"B0JU7DLK1K","n":"南林后街美食城","c":"餐饮相关","x":118.817682,"y":32.076068},{"id":"B0K1GHR621","n":"擂饭(南京百沐创意园店)","c":"餐饮相关","x":118.824882,"y":32.078598},{"id":"B0K1LHARGQ","n":"绝味鸭脖(六角广场店)","c":"餐饮相关","x":118.809988,"y":32.080492},{"id":"B0K3DUQ0F7","n":"傻根·小渔村·市井南京菜","c":"餐饮相关","x":118.81532,"y":32.07305},{"id":"B0K3MCTFEP","n":"肆季茶社","c":"餐饮相关","x":118.8242,"y":32.078555},{"id":"B0KDG4GD13","n":"游喜鸡中式炸鸡(常发广场店)","c":"餐饮相关","x":118.810714,"y":32.085771},{"id":"B0KDOAM8Q4","n":"蜜雪冰城(南林东门向东80米)","c":"餐饮相关","x":118.824352,"y":32.078721},{"id":"B0KDSZVJID","n":"福印板栗特色凉皮(锁金南路店)","c":"餐饮相关","x":118.818305,"y":32.070958},{"id":"B0KGJCYRBQ","n":"元宝泡芙(锁金村店)","c":"餐饮相关","x":118.815004,"y":32.071723},{"id":"B0KKB72KOO","n":"上味面馆(锁金村店)","c":"餐饮相关","x":118.818399,"y":32.070758},{"id":"B0KKBSLVV3","n":"绿柳居(锁金村店)","c":"餐饮相关","x":118.819707,"y":32.070289},{"id":"B0KRGNIK8K","n":"米德宝家庭快餐(花园店)","c":"餐饮相关","x":118.82482,"y":32.078774},{"id":"B0L07H1VDP","n":"二村杨叔肉夹馍","c":"餐饮相关","x":118.814843,"y":32.071477},{"id":"B0L0O5INNJ","n":"煵闪闪牛肉板面(红山耀市店)","c":"餐饮相关","x":118.810225,"y":32.084075},{"id":"B0L0OCIPQT","n":"原加源超市","c":"餐饮相关","x":118.823175,"y":32.072025},{"id":"B0L1HDWJGK","n":"沙县小吃南林东门店","c":"餐饮相关","x":118.824158,"y":32.078646},{"id":"B0L2TR3X7N","n":"徐家鸭子店(锁金村店)","c":"餐饮相关","x":118.813252,"y":32.071151},{"id":"B0L31OW1LF","n":"牛得钢·齐齐哈尔烤肉自助(六角广场店)","c":"餐饮相关","x":118.811475,"y":32.081175},{"id":"B0LAUU7AG3","n":"南林魔幻市集","c":"餐饮相关","x":118.823287,"y":32.078478},{"id":"B0LBFCVMKU","n":"京晶·手工炸串·小饼夹肉","c":"餐饮相关","x":118.818288,"y":32.073019},{"id":"B0LDVO7CEB","n":"唐奶奶酒酿 豆花 红油抄手(梧桐里店)","c":"餐饮相关","x":118.821794,"y":32.071571},{"id":"B0LGRB9OQF","n":"徐州杂粮煎饼(花园路店)","c":"餐饮相关","x":118.824814,"y":32.07979},{"id":"B0LGT7YI2R","n":"鸡柳大人(南林后街店)","c":"餐饮相关","x":118.817673,"y":32.076024},{"id":"B0LK3PZDXF","n":"果哆哆(南京林业大学店)","c":"餐饮相关","x":118.818452,"y":32.078448},{"id":"B0LR0XR0BQ","n":"小苏果","c":"餐饮相关","x":118.816775,"y":32.073125},{"id":"B0LU9HAZX3","n":"淮扬老鹅","c":"餐饮相关","x":118.818976,"y":32.071172},{"id":"B0LUH6FV2L","n":"花园里","c":"餐饮相关","x":118.821324,"y":32.083374},{"id":"B0M09CWSGA","n":"老王鸡蛋饼","c":"餐饮相关","x":118.815478,"y":32.072066},{"id":"B0M0JHI0DH","n":"千叶酱香饼","c":"餐饮相关","x":118.823575,"y":32.078625},{"id":"B0M0PUXJOU","n":"DaoShang8度韩式炸鸡(花园路店)","c":"餐饮相关","x":118.824925,"y":32.079675},{"id":"B0M1M1FGGV","n":"小6煎个饼","c":"餐饮相关","x":118.813745,"y":32.073424},{"id":"B0M27KJB2K","n":"卷饼","c":"餐饮相关","x":118.815375,"y":32.072875},{"id":"B0M29MT6WQ","n":"锁香记糖水","c":"餐饮相关","x":118.815847,"y":32.073869},{"id":"B0M2LZORPF","n":"大犇丼(六角广场玄武大道店)","c":"餐饮相关","x":118.810425,"y":32.080825},{"id":"B0M2RZMHDO","n":"陈林鸭子店","c":"餐饮相关","x":118.821217,"y":32.083347},{"id":"B0M307EL4X","n":"优乐美","c":"餐饮相关","x":118.826502,"y":32.075454},{"id":"B0M30PA980","n":"星厨鸭货","c":"餐饮相关","x":118.818525,"y":32.078475},{"id":"B0M30PA9FY","n":"徐州热卤凉拌菜","c":"餐饮相关","x":118.821425,"y":32.083175},{"id":"B0M30ZCNR4","n":"陈宰相小餐饮店","c":"餐饮相关","x":118.823025,"y":32.071825},{"id":"B0M3DCGTGN","n":"汉都中华炸鸡锁金村店","c":"餐饮相关","x":118.816776,"y":32.071196},{"id":"B0M3XXKV5G","n":"串江湖·特色生炸肉筋卷饼","c":"餐饮相关","x":118.817663,"y":32.076085},{"id":"B0M65DHJSQ","n":"葡叽叽蛋球仔(锁金村店)","c":"餐饮相关","x":118.813048,"y":32.070912},{"id":"B0M66M9WU5","n":"古固咕车轮饼","c":"餐饮相关","x":118.815359,"y":32.073},{"id":"B0M6NLGB8I","n":"伊海亚兰州纯汤牛肉面","c":"餐饮相关","x":118.823593,"y":32.078691},{"id":"B0M6YBQ7XV","n":"西兰锦兰州牛肉面(花园路店)","c":"餐饮相关","x":118.820871,"y":32.083491},{"id":"B0MA59Q5VW","n":"三鲜记现炒浇头面","c":"餐饮相关","x":118.823467,"y":32.078913},{"id":"B0MA65LA8H","n":"老汤芜湖麻辣烫(锁金村店)","c":"餐饮相关","x":118.813677,"y":32.073401},{"id":"B0MA6CLJAP","n":"樟荣沙县甄选(红山路店)","c":"餐饮相关","x":118.810975,"y":32.084175},{"id":"B0MAAN8OOI","n":"水西门陈记鸭子店(锁金村店)","c":"餐饮相关","x":118.814192,"y":32.071344},{"id":"B0MALR89XI","n":"金陵园香居农家土菜馆","c":"餐饮相关","x":118.826375,"y":32.075625},{"id":"B0MAPUX8PX","n":"南京大地建设食堂","c":"餐饮相关","x":118.825925,"y":32.079225},{"id":"B0MATLX4J1","n":"吉星快餐","c":"餐饮相关","x":118.825575,"y":32.079025},{"id":"B0MB6UO3ZI","n":"京味卤肉卷(南林东路店)","c":"餐饮相关","x":118.823895,"y":32.078723},{"id":"B0MBFD6DRR","n":"林业大学东门烧烤","c":"餐饮相关","x":118.823028,"y":32.078898},{"id":"B0MBFS376R","n":"徐州羊肉汤(南京常发广场店)","c":"餐饮相关","x":118.811175,"y":32.085325},{"id":"B0MBK5QEXG","n":"幸运咖(常发广场店)","c":"餐饮相关","x":118.810938,"y":32.085706},{"id":"B0MG0CHB3Y","n":"小魏手工麻糍","c":"餐饮相关","x":118.823354,"y":32.078669},{"id":"B0MG9DOMUB","n":"南京林业大学外卖柜","c":"餐饮相关","x":118.815875,"y":32.079175},{"id":"B0MG9MOBMH","n":"名湖美景大酒店(南京国际展览中心店)","c":"餐饮相关","x":118.808316,"y":32.075434},{"id":"B0MGL7NGJ9","n":"李家馒头店","c":"餐饮相关","x":118.818425,"y":32.071525},{"id":"B0MGSMM30Y","n":"七碗湘辣椒炒肉(南京林业大学店)","c":"餐饮相关","x":118.823715,"y":32.078459},{"id":"B0MGXRYKHX","n":"芋见他手作","c":"餐饮相关","x":118.824579,"y":32.078804},{"id":"B0MGZXKOVA","n":"和善园手工大包","c":"餐饮相关","x":118.818481,"y":32.07855},{"id":"B0MK5MG9CN","n":"拌饭咖炙烤五花肉拌饭(六角广场玄武大道店)","c":"餐饮相关","x":118.810825,"y":32.080925},{"id":"B0MKDACYSV","n":"玉shushu谷雨鲜作","c":"餐饮相关","x":118.823075,"y":32.078675},{"id":"B0MKYSYSQS","n":"DeepFlow深流轻食","c":"餐饮相关","x":118.825231,"y":32.078144},{"id":"B0MKZ47ZVD","n":"巧克力冰糖葫芦(南林东门店)","c":"餐饮相关","x":118.823475,"y":32.079025},{"id":"B0MR3S1E0K","n":"塔斯汀中国汉堡","c":"餐饮相关","x":118.818775,"y":32.078475},{"id":"B0MR6L0QMN","n":"柳州肥姨妈大骨螺蛳粉(南京花园路店)","c":"餐饮相关","x":118.824871,"y":32.07877},{"id":"B0MRA91COD","n":"末云餐饮店","c":"餐饮相关","x":118.824704,"y":32.078766},{"id":"B0MRGRNDIL","n":"酥脆煎饼","c":"餐饮相关","x":118.819025,"y":32.071075},{"id":"B0MRPUJCOZ","n":"蔓味轻食","c":"餐饮相关","x":118.81369,"y":32.073412},{"id":"B0MRRU247I","n":"象坐·台式板前小馆","c":"餐饮相关","x":118.823987,"y":32.078325},{"id":"B0MRX9MUF1","n":"贵州炸洋芋","c":"餐饮相关","x":118.823225,"y":32.078025},{"id":"B0MU5MROPG","n":"宁酥香(锁金四村店)","c":"餐饮相关","x":118.818769,"y":32.071243},{"id":"B0MUBL7XFZ","n":"吉星水饺","c":"餐饮相关","x":118.823125,"y":32.078875},{"id":"B0MUCR2U9Z","n":"满分能量站鸡柳薯条","c":"餐饮相关","x":118.816975,"y":32.078875},{"id":"B0MUK1Z9YJ","n":"鸭得堡","c":"餐饮相关","x":118.824468,"y":32.078811},{"id":"B0MUX67HTR","n":"腾云餐饮经营部","c":"餐饮相关","x":118.811075,"y":32.083425},{"id":"B0FFHJD9DZ","n":"N多寿司(南京常发广场店)","c":"外国餐厅","x":118.810068,"y":32.085446},{"id":"B0JABHUQH0","n":"京者三文鱼(锁金店)","c":"外国餐厅","x":118.819108,"y":32.071241},{"id":"B0JK9SAVS8","n":"喜牛锅·和牛寿喜烧放题(六角广场店)","c":"外国餐厅","x":118.811375,"y":32.081425},{"id":"B0MUBR72IV","n":"盐集料理食堂","c":"外国餐厅","x":118.818875,"y":32.084075},{"id":"B0FFI8Q1HR","n":"Delfin Family 哚啡家","c":"咖啡厅","x":118.815262,"y":32.071598},{"id":"B0FFIA7Z8I","n":"Coffee Maker咖匠咖啡","c":"咖啡厅","x":118.816623,"y":32.074266},{"id":"B0FFIORIUH","n":"左岸咖啡(花园路总店)","c":"咖啡厅","x":118.825462,"y":32.077285},{"id":"B0FFKS7762","n":"瑞幸咖啡(常发广场店)","c":"咖啡厅","x":118.810955,"y":32.08519},{"id":"B0HG7CLJB6","n":"盐·Yan Coffee","c":"咖啡厅","x":118.820921,"y":32.07101},{"id":"B0IKU7DCA0","n":"瑞幸咖啡(星河WORLD-铁塔广场店)","c":"咖啡厅","x":118.815231,"y":32.085176},{"id":"B0IUJHK0O0","n":"nowwa挪瓦咖啡(南京星河World店)","c":"咖啡厅","x":118.814914,"y":32.086233},{"id":"B0J356SKWI","n":"恒业咖啡.轻奢茶牌荟(六角广场店)","c":"咖啡厅","x":118.810753,"y":32.080828},{"id":"B0JK4AEZ87","n":"瑞幸咖啡(六角广场店)","c":"咖啡厅","x":118.81172,"y":32.081215},{"id":"B0JKTU85UW","n":"Tims天好咖啡(六角广场店)","c":"咖啡厅","x":118.809975,"y":32.080525},{"id":"B0K6NM445W","n":"喵老板猫咖(六角广场店)","c":"咖啡厅","x":118.811475,"y":32.081475},{"id":"B0KG75SI2K","n":"库迪咖啡(南京林业大学东门店)","c":"咖啡厅","x":118.823526,"y":32.078684},{"id":"B0KKKAKG5D","n":"库迪咖啡(南京林业大学店)","c":"咖啡厅","x":118.813302,"y":32.080401},{"id":"B0L0F98SHO","n":"MannerCoffee(南京红山耀市店)","c":"咖啡厅","x":118.810125,"y":32.084275},{"id":"B0L0N7SD65","n":"猫空咖啡棋牌(红山耀市店)","c":"咖啡厅","x":118.81022,"y":32.084049},{"id":"B0LAHLE9V6","n":"nunu coffee","c":"咖啡厅","x":118.825371,"y":32.078272},{"id":"B0LDMREJ75","n":"瑞幸咖啡(玄武科技园店)","c":"咖啡厅","x":118.820275,"y":32.072125},{"id":"B0LDPRXHDS","n":"Manner Coffee(南京南师大玄武科技园店)","c":"咖啡厅","x":118.821925,"y":32.071675},{"id":"B0LKBSSHQN","n":"BeanStar比星咖啡(南京红山耀市店)","c":"咖啡厅","x":118.810899,"y":32.083914},{"id":"B0M0FRAJKF","n":"sojin cafe锁金咖啡","c":"咖啡厅","x":118.818826,"y":32.071226},{"id":"B0M2YD6TCH","n":"看山花园咖啡FLOWER COFFEE","c":"咖啡厅","x":118.808726,"y":32.076117},{"id":"B0MD59WZQZ","n":"SoloVolo果蔬汁·咖啡(南林店)","c":"咖啡厅","x":118.817275,"y":32.083275},{"id":"B0MDCS2RSL","n":"瑞幸咖啡(南京林业大学图书馆店)","c":"咖啡厅","x":118.817625,"y":32.077325},{"id":"B0MDH9T8O5","n":"imoodcoffee|爱磨豆","c":"咖啡厅","x":118.808539,"y":32.079578},{"id":"B0MK9HXZ85","n":"WA咖啡(常发广场店)","c":"咖啡厅","x":118.810975,"y":32.085975},{"id":"B0MKRHTGKD","n":"三立方咖啡(南京林业大学店)","c":"咖啡厅","x":118.818692,"y":32.07863},{"id":"B0MU67V6EQ","n":"404 ACCESS RAW COFFEE(南师大金地·梧桐里店)","c":"咖啡厅","x":118.821701,"y":32.071738},{"id":"B0MUK100XD","n":"NNCAFE诺诺咖啡(南京林业大学店)","c":"咖啡厅","x":118.823475,"y":32.078925},{"id":"B0FFHFMEID","n":"同庆楼(常发广场店)","c":"中餐厅","x":118.810651,"y":32.085171},{"id":"B0J3UA1IRV","n":"麦当劳(南京林业大学店)","c":"快餐厅","x":118.81402,"y":32.080511},{"id":"B0KBNOKEM4","n":"麦当劳(六角广场店)","c":"快餐厅","x":118.810925,"y":32.080575},{"id":"B0GKJRYVYA","n":"开心茶馆(展览西路店)","c":"茶艺馆","x":118.809091,"y":32.07541},{"id":"B0JBOZML63","n":"湖畔印象·茶社简餐(国展中心店)","c":"茶艺馆","x":118.808975,"y":32.075589},{"id":"B0JDFDULIN","n":"慈竹茶室","c":"茶艺馆","x":118.819893,"y":32.072436},{"id":"B0KRCOEO8I","n":"坤谊·茶空间·商务会议(星河产业园店)","c":"茶艺馆","x":118.814603,"y":32.086452},{"id":"B0L3O1039Y","n":"汇爱万家养生茶坊","c":"茶艺馆","x":118.820296,"y":32.072794},{"id":"B0LKU5ZAKS","n":"溪禾雨庭茶馆(红山耀市店)","c":"茶艺馆","x":118.811198,"y":32.083506},{"id":"B0MRA91IZS","n":"坐饮山房·茶书院","c":"茶艺馆","x":118.815225,"y":32.085175},{"id":"B0MUJ1T2LB","n":"熹田茶咖空间","c":"茶艺馆","x":118.821075,"y":32.072275},{"id":"B0MUKZXY9G","n":"茶瀑布(南京南林店)","c":"茶艺馆","x":118.823895,"y":32.078723},{"id":"B001911LB6","n":"吉祥馄饨(南林大店)","c":"中餐厅","x":118.817796,"y":32.075859},{"id":"B001916BHQ","n":"小陈烧烤(锁金中路店)","c":"中餐厅","x":118.81534,"y":32.073023},{"id":"B0FFF9ZSV4","n":"九先生哈尔滨水饺(龙蟠路店)","c":"中餐厅","x":118.81284,"y":32.071369},{"id":"B0FFFA067X","n":"徐州风味小吃(锁金北路)","c":"中餐厅","x":118.816745,"y":32.074066},{"id":"B0FFFA0681","n":"沙县小吃","c":"中餐厅","x":118.813739,"y":32.07362},{"id":"B0FFFA09LM","n":"溢香水饺(板仓街)","c":"中餐厅","x":118.823238,"y":32.072077},{"id":"B0FFH3M0OG","n":"安庆馄饨(锁金村店)","c":"中餐厅","x":118.818639,"y":32.070626},{"id":"B0FFHN2S2E","n":"丝绸之路新疆艾则孜烧烤餐厅(锁金店)","c":"中餐厅","x":118.814071,"y":32.073502},{"id":"B0FFI6NXMO","n":"安庆馄饨(锁金南路店)","c":"中餐厅","x":118.813959,"y":32.071286},{"id":"B0FFIDKZY7","n":"京芝烧烤(花园路店)","c":"中餐厅","x":118.825404,"y":32.079268},{"id":"B0FFKR8BPX","n":"卢记烤吧(常发广场店)","c":"中餐厅","x":118.811307,"y":32.084961},{"id":"B0HKPD8PBO","n":"蚝酒不见烧烤店(花园路店)","c":"中餐厅","x":118.825514,"y":32.079294},{"id":"B0HROCMQ7Y","n":"领头羊烧烤(花园路店)","c":"中餐厅","x":118.824079,"y":32.080264},{"id":"B0J2FS3G3Q","n":"淄博烧烤(常发广场店)","c":"中餐厅","x":118.811325,"y":32.086412},{"id":"B0KRHNPT0S","n":"阿悄姐东北饺子馆(六角广场玄武大道店)","c":"中餐厅","x":118.810271,"y":32.08065},{"id":"B0KRO9TOFS","n":"袁记云饺(林业大学店)","c":"中餐厅","x":118.824468,"y":32.078811},{"id":"B0KRTZXO5M","n":"喜尚客东北水饺","c":"中餐厅","x":118.810874,"y":32.080314},{"id":"B0L0L9AHRW","n":"小马哥药膳鸡糟粕醋火锅(花园路店)","c":"中餐厅","x":118.823725,"y":32.078675},{"id":"B0L1LZE1OQ","n":"逍遥烫麻辣拌·麻辣烫(南京林业大学店)","c":"中餐厅","x":118.824014,"y":32.078294},{"id":"B0M0XS4CKL","n":"四川天府麻辣烫","c":"中餐厅","x":118.813725,"y":32.073425},{"id":"B0M32YM435","n":"东北饺子","c":"中餐厅","x":118.82159,"y":32.083159},{"id":"B0M3LM241V","n":"徐州烧烤(花园路店)","c":"中餐厅","x":118.821775,"y":32.082875},{"id":"B0M3NHP5HN","n":"巧姑娘麻辣烫(板仓街店)","c":"中餐厅","x":118.822975,"y":32.071775},{"id":"B0M3YRVWIL","n":"东北烧烤","c":"中餐厅","x":118.810975,"y":32.086175},{"id":"B0MD17UKO0","n":"觅姐老式麻辣烫(锁金一村店)","c":"中餐厅","x":118.81456,"y":32.071416},{"id":"B0MD5DV9SS","n":"老乡鸡(南京玄武区花园路店)","c":"中餐厅","x":118.824975,"y":32.078775},{"id":"B0MDGSPKD9","n":"云南生烫牛肉米线馄饨王","c":"中餐厅","x":118.813692,"y":32.073404},{"id":"B0MKPZSM7I","n":"锦鲤馄饨","c":"中餐厅","x":118.814775,"y":32.071525},{"id":"B0MKRBR79O","n":"瑶和记东北水饺","c":"中餐厅","x":118.823453,"y":32.078446},{"id":"B0MR5CHBQA","n":"五味鲜饺","c":"中餐厅","x":118.814759,"y":32.0715},{"id":"B0FFHH321X","n":"赖胖子肉蟹煲(常发广场店)","c":"中餐厅","x":118.810902,"y":32.08618},{"id":"B0J3CA8M2H","n":"公子爷肉夹馍(林业大学店)","c":"中餐厅","x":118.817707,"y":32.07609},{"id":"B0L0HDPXKR","n":"朱子李大排档(红山路店)","c":"中餐厅","x":118.810806,"y":32.083268},{"id":"B0FFFA07IT","n":"京城羊蝎子火锅(龙蟠路店)","c":"中餐厅","x":118.812512,"y":32.072226},{"id":"B0FFK46BRZ","n":"海底捞火锅(南京红山常发广场店)","c":"中餐厅","x":118.810052,"y":32.08561},{"id":"B0J19OZGRZ","n":"老北京羊蝎子(常发广场店)","c":"中餐厅","x":118.810926,"y":32.085733},{"id":"B0K1V9SEJE","n":"汉家风味·市井火锅(南京林业大学店)","c":"中餐厅","x":118.824016,"y":32.078192},{"id":"B0K2DKA4SU","n":"老铜锅老北京涮羊肉(常发广场店)","c":"中餐厅","x":118.810275,"y":32.085475},{"id":"B0L0D6L4WG","n":"王和李海鲜火锅大排档(耀市店)","c":"中餐厅","x":118.810225,"y":32.084075},{"id":"B0L2FH1MCI","n":"山中无老虎鱼蛙火锅店 (玄武店)","c":"中餐厅","x":118.824504,"y":32.078435},{"id":"B0LBC5C0M3","n":"刘文祥麻辣烫","c":"中餐厅","x":118.826293,"y":32.07464},{"id":"B0M0DLDEQL","n":"傻鸭鸭货串串专门店","c":"中餐厅","x":118.81385,"y":32.07125},{"id":"B0M0KUKUR8","n":"李想大虾","c":"中餐厅","x":118.819125,"y":32.071225},{"id":"B0MBBCWTVP","n":"偶遇地摊火锅","c":"中餐厅","x":118.810875,"y":32.085725},{"id":"B0FFIHN2CH","n":"肯德基(常发广场店)","c":"快餐厅","x":118.810305,"y":32.085058},{"id":"B0M1DOXGSK","n":"鲜肉大锅盔(锁金村店)","c":"快餐厅","x":118.819125,"y":32.071175},{"id":"B0FFH2U30N","n":"原色行摄主题茶馆","c":"快餐厅","x":118.808126,"y":32.079533},{"id":"B0FFI883K6","n":"一花一朵(常发广场一店)","c":"甜品店","x":118.811558,"y":32.085019},{"id":"B0J3D99DVJ","n":"食宜鲜炖(南京常发广场店)","c":"甜品店","x":118.810626,"y":32.085396},{"id":"B0LK4AWEDB","n":"百分茶(南京红山耀市店)","c":"甜品店","x":118.809956,"y":32.084013},{"id":"B0M295UWAZ","n":"锁香记手作糖水","c":"甜品店","x":118.818661,"y":32.074727},{"id":"B0FFFA00PX","n":"麦部落(锁金三村21幢店)","c":"外国餐厅","x":118.81451,"y":32.07383},{"id":"B0FFIQGO45","n":"妃尝融合料理·深夜食堂(常发店)","c":"外国餐厅","x":118.811444,"y":32.086379},{"id":"B0M171GK93","n":"Timefor牛排·火焰牛排饭·意面(六角广场店)","c":"外国餐厅","x":118.810375,"y":32.079675},{"id":"B0MAULU7KD","n":"明宇豪雅饭店-汇景西餐厅","c":"外国餐厅","x":118.80852,"y":32.083641},{"id":"B0MUHBMUOZ","n":"泰食叻叻泰式家庭厨房","c":"外国餐厅","x":118.821075,"y":32.071975},{"id":"B0M2RUND6F","n":"湘蝈蝈山野小馆(专注湘菜二十年)","c":"中餐厅","x":118.810275,"y":32.084025},{"id":"B001911ZQD","n":"国水卤菜店","c":"快餐厅","x":118.819475,"y":32.070875},{"id":"B001914MGY","n":"羊肉汤鸡丝面","c":"快餐厅","x":118.813247,"y":32.070642},{"id":"B0FFHFVOTR","n":"马老板炸鸡(南林大店)","c":"快餐厅","x":118.817529,"y":32.074216},{"id":"B0FFHI9S4J","n":"老娘舅(南京花园路华润苏果店)","c":"快餐厅","x":118.8266,"y":32.07611},{"id":"B0FFJ340LS","n":"尝相思过桥米线(常发广场店)","c":"快餐厅","x":118.810933,"y":32.085403},{"id":"B0FFKV5IQM","n":"南湖中华面馆(常发广场店)","c":"快餐厅","x":118.810925,"y":32.085225},{"id":"B0G1PBJAY0","n":"乡哥炸串炸鸡(锁金村店)","c":"快餐厅","x":118.818383,"y":32.07064},{"id":"B0G2M1Z27G","n":"曼玲粥店(常发广场店)","c":"快餐厅","x":118.81129,"y":32.086376},{"id":"B0GDT70NOP","n":"咖喱小馆","c":"快餐厅","x":118.824294,"y":32.079017},{"id":"B0GKNP4X4R","n":"千里香馄饨(花园路7号小区店)","c":"快餐厅","x":118.824832,"y":32.079762},{"id":"B0H0754SC4","n":"印象快餐(二店)","c":"快餐厅","x":118.818717,"y":32.071364},{"id":"B0I0LZCP1P","n":"宇倩六合腰肚面(锁金二村店)","c":"快餐厅","x":118.814436,"y":32.071293},{"id":"B0IUKZH0KX","n":"七家湾牛肉锅贴(常发广场店)","c":"快餐厅","x":118.811332,"y":32.08511},{"id":"B0J06PKKSQ","n":"达美乐比萨(玄武大道店)","c":"快餐厅","x":118.811675,"y":32.081175},{"id":"B0J2NLKT4H","n":"塔斯汀中国汉堡(南京市常发广场店)","c":"快餐厅","x":118.810275,"y":32.085575},{"id":"B0JAHABHB0","n":"华莱士·全鸡汉堡(常发广场店)","c":"快餐厅","x":118.81154,"y":32.085525},{"id":"B0JRU7SVRU","n":"老饭盒(龙蟠路店)","c":"快餐厅","x":118.813222,"y":32.070686},{"id":"B0JUAMOFJY","n":"莉莉小卤","c":"快餐厅","x":118.82427,"y":32.079015},{"id":"B0JUHZQRVD","n":"塔斯汀中国汉堡(南京市锁金店)","c":"快餐厅","x":118.81709,"y":32.070851},{"id":"B0K3M7RYV3","n":"隆江猪脚饭","c":"快餐厅","x":118.810925,"y":32.085325},{"id":"B0KASAI37D","n":"临榆炸鸡腿(南京林业大学店)","c":"快餐厅","x":118.823734,"y":32.078702},{"id":"B0KD06ZDH3","n":"围炉三国锅盔(常发广场店)","c":"快餐厅","x":118.810508,"y":32.08577},{"id":"B0KKLD9G7W","n":"原味鸭血粉丝汤(南林大店)","c":"快餐厅","x":118.82352,"y":32.079004},{"id":"B0KRCREUEU","n":"超牛堡·炙烤牛肉汉堡(林业大学店)","c":"快餐厅","x":118.824175,"y":32.080275},{"id":"B0L03ACGNT","n":"此生必点蟹黄和牛黑金汉堡","c":"快餐厅","x":118.822575,"y":32.082875},{"id":"B0L0ASBXTT","n":"牛约堡-牛肉汉堡(南京锁金店)","c":"快餐厅","x":118.823823,"y":32.07917},{"id":"B0L275JVB5","n":"德克士红山路店","c":"快餐厅","x":118.811257,"y":32.084039},{"id":"B0L3ASSBQQ","n":"小鸡遇香酥鸡柳烧饼(南林店)","c":"快餐厅","x":118.818525,"y":32.078525},{"id":"B0L3O1ZOXJ","n":"BEE&BURGER美式汉堡(锁金店)","c":"快餐厅","x":118.818611,"y":32.070646},{"id":"B0L3SN1OYB","n":"小街胡同牛杂面(南京林业新庄校区店)","c":"快餐厅","x":118.816876,"y":32.078598},{"id":"B0L3XR1QYH","n":"赛百味(南京红山耀市店)","c":"快餐厅","x":118.810758,"y":32.083994},{"id":"B0LRJRHXD2","n":"鸡柳大人(林业大学东门店)","c":"快餐厅","x":118.823852,"y":32.078718},{"id":"B0M0RURCQY","n":"BIGBEAR黄油芝士炸鸡(花园路店)","c":"快餐厅","x":118.824825,"y":32.079825},{"id":"B0M0XA41MQ","n":"正新鸡排·炸鸡汉堡(南林大东门店)","c":"快餐厅","x":118.823703,"y":32.07889},{"id":"B0M12R913H","n":"熊猫塔塔·中国汉堡(林化所店)","c":"快餐厅","x":118.824075,"y":32.082175},{"id":"B0M1JBR945","n":"橙堡3食堂","c":"快餐厅","x":118.81695,"y":32.07885},{"id":"B0M24SFN9H","n":"老香港炸鸡","c":"快餐厅","x":118.81445,"y":32.07135},{"id":"B0M2KZI9FM","n":"鸡蛋肉汉堡","c":"快餐厅","x":118.814754,"y":32.071468},{"id":"B0M2LCPACK","n":"森甜记简餐","c":"快餐厅","x":118.821225,"y":32.083325},{"id":"B0M2TOCFLJ","n":"吃鸡英雄·手撕拌鸡腿(南京常发广场店)","c":"快餐厅","x":118.810825,"y":32.085975},{"id":"B0M30K8U8T","n":"有够赞台湾厚切鸡排(红山耀市店)","c":"快餐厅","x":118.810722,"y":32.084},{"id":"B0M3S69HY5","n":"邱师傅多味鸡(锁金村农贸市场店)","c":"快餐厅","x":118.819475,"y":32.070775},{"id":"B0M649KCG7","n":"现炒盖浇饭","c":"快餐厅","x":118.81865,"y":32.071334},{"id":"B0M6D57AL5","n":"回味鸭血粉丝汤(常发广场店)","c":"快餐厅","x":118.810107,"y":32.085086},{"id":"B0M6RD0UWJ","n":"华莱士·全鸡汉堡(常发广场店)","c":"快餐厅","x":118.81154,"y":32.085525},{"id":"B0MALH673U","n":"匠心卤(南京林业大学新庄校区第二学生食堂店)","c":"快餐厅","x":118.813658,"y":32.080873},{"id":"B0MAXULERM","n":"番味·云贵创意米线","c":"快餐厅","x":118.824125,"y":32.078275},{"id":"B0MD2X7MLM","n":"ZOONANA首尔炸鸡(常发广场店)","c":"快餐厅","x":118.811775,"y":32.085525},{"id":"B0MDJ4HC2Z","n":"鸡柳薯条年糕三合一","c":"快餐厅","x":118.817775,"y":32.075875},{"id":"B0MDJOL3MR","n":"红烧肉绝了·现炒格子饭","c":"快餐厅","x":118.823175,"y":32.082975},{"id":"B0MDMLZAM5","n":"熊猫塔塔·中国汉堡(林化所店)","c":"快餐厅","x":118.817617,"y":32.075936},{"id":"B0MGAHDW42","n":"自选炒饭","c":"快餐厅","x":118.823173,"y":32.078481},{"id":"B0MGY64A6J","n":"安庆小吃","c":"快餐厅","x":118.8242,"y":32.079},{"id":"B0MK97YMIK","n":"酷堡王","c":"快餐厅","x":118.813575,"y":32.080225},{"id":"B0MK99YOJH","n":"饭秒光爆汁卤肉番茄饭","c":"快餐厅","x":118.822775,"y":32.083525},{"id":"B0MR99AFN4","n":"辉辉茶餐厅(网鱼网咖旁店)","c":"快餐厅","x":118.823349,"y":32.078846},{"id":"B0MRDK84MS","n":"居宴·蟹黄双层牛肉汉堡","c":"快餐厅","x":118.822975,"y":32.083675},{"id":"B0MU4Z979A","n":"疆岚·新疆大盘鸡(红山店)","c":"快餐厅","x":118.811161,"y":32.086418},{"id":"B0MUMRXNST","n":"下饭天花板·尖椒爆汁茄子饭","c":"快餐厅","x":118.810775,"y":32.080825},{"id":"B0FFKTTMH7","n":"金家韩国料理烤串(常发广场店)","c":"外国餐厅","x":118.81136,"y":32.085317},{"id":"B0JK2SQP4B","n":"韩漫熙·首尔无限烤肉(六角广场店)","c":"外国餐厅","x":118.811475,"y":32.081225},{"id":"B0K6KC14FG","n":"庆善园(六角广场店)","c":"外国餐厅","x":118.810599,"y":32.080388},{"id":"B0M10ZUL6L","n":"天汉亭韩国拌饭(南林大店)","c":"外国餐厅","x":118.824504,"y":32.078435},{"id":"B0FFFA07O6","n":"重庆鸡公煲(园丁路店)","c":"中餐厅","x":118.81768,"y":32.076072},{"id":"B0FFKMJQ6X","n":"华香楼新派川菜(南林东路店)","c":"中餐厅","x":118.823107,"y":32.07887},{"id":"B0H0H5E0YD","n":"十个坛小酒馆(锁金南路店)","c":"中餐厅","x":118.81568,"y":32.071679},{"id":"B0H0VU1RHY","n":"南山翁(花园路总店)","c":"中餐厅","x":118.824606,"y":32.079362},{"id":"B0I2NMOV2T","n":"华香楼新派川菜(板仓街店)","c":"中餐厅","x":118.82331,"y":32.072137},{"id":"B0L3T58FU5","n":"乡村基(常发广场店)","c":"中餐厅","x":118.810569,"y":32.085594},{"id":"B0M0UUJI5Y","n":"重庆酸辣粉(六角广场玄武大道店)","c":"中餐厅","x":118.810875,"y":32.081125},{"id":"B0M3UYOMPA","n":"十个坛融合川菜","c":"中餐厅","x":118.815543,"y":32.071645},{"id":"B0MA4RVZFK","n":"市井川菜(南林店)","c":"中餐厅","x":118.824257,"y":32.078412},{"id":"B0MDLNEXGJ","n":"蜀香源四川担担面(常发广场店)","c":"中餐厅","x":118.811525,"y":32.085925},{"id":"B0MRU7MJVP","n":"肖记四川宜宾燃面(南林店)","c":"中餐厅","x":118.824175,"y":32.078225},{"id":"B001911LXE","n":"85度C(南京锁金村店)","c":"糕饼店","x":118.817048,"y":32.070973},{"id":"B0FFFXBDDL","n":"和善园(南京花园路店)","c":"糕饼店","x":118.824675,"y":32.080125},{"id":"B0FFH0UIQA","n":"维也纳烘焙(南京林业大学店)","c":"糕饼店","x":118.817652,"y":32.076191},{"id":"B0G2T6295D","n":"前胜点心QS BAKERY(锁金村店)","c":"糕饼店","x":118.816751,"y":32.07119},{"id":"B0GK1X4CXX","n":"法帝诺烘焙(花园路店)","c":"糕饼店","x":118.825891,"y":32.077258},{"id":"B0HU7ZXQ8Z","n":"酥乾隆点心铺(锁金四村店)","c":"糕饼店","x":118.818625,"y":32.071253},{"id":"B0IKN536G9","n":"泸溪河桃酥(玄武锁金村店)","c":"糕饼店","x":118.819103,"y":32.071276},{"id":"B0KUDB9GXP","n":"团子大家族甜甜圈(常发广场店)","c":"糕饼店","x":118.810566,"y":32.085758},{"id":"B0L0DCO1E8","n":"第3代多味小面包","c":"糕饼店","x":118.818411,"y":32.070827},{"id":"B0LKJL2PFZ","n":"稻与香","c":"糕饼店","x":118.813325,"y":32.080475},{"id":"B0LR9HQ0GU","n":"泸溪河桃酥玄武花园路店","c":"糕饼店","x":118.825001,"y":32.078787},{"id":"B0M1R7JDQ5","n":"攸米烘焙","c":"糕饼店","x":118.823591,"y":32.078669},{"id":"B0M30LEUW1","n":"茉莉工坊","c":"糕饼店","x":118.810475,"y":32.083525},{"id":"B0MA55P2SX","n":"鲸遇烘焙","c":"糕饼店","x":118.810175,"y":32.083898},{"id":"B0IATUSLKV","n":"無法·现烤の三明治·鲜榨果汁(锁金村店)","c":"外国餐厅","x":118.813269,"y":32.071123},{"id":"B0L0DNM8DU","n":"筱兴潮汕牛肉饭·健康减脂餐(花园路店)","c":"外国餐厅","x":118.82275,"y":32.083516},{"id":"B0M6XMOJ9H","n":"福建海鲜(锁金农贸市场店)","c":"中餐厅","x":118.819704,"y":32.070306},{"id":"B001909FNQ","n":"福鑫菜馆(花园路店)","c":"中餐厅","x":118.825125,"y":32.079406},{"id":"B001909S35","n":"恒丰面馆(锁金村店)","c":"中餐厅","x":118.814209,"y":32.071508},{"id":"B00190B6SQ","n":"润千祥黄焖鸡米饭(南林店)","c":"中餐厅","x":118.817725,"y":32.075825},{"id":"B00190B6VV","n":"南京林业大学学生二食堂一餐厅","c":"中餐厅","x":118.813425,"y":32.079925},{"id":"B00190B7M5","n":"吴氏仟祥农家菜(南京林业大学花园路新庄地铁站如家酒店neo店)","c":"中餐厅","x":118.821014,"y":32.0836},{"id":"B00190BABC","n":"来一客菜馆(花园路7号小区店)","c":"中餐厅","x":118.824999,"y":32.079576},{"id":"B00190CU9J","n":"回味鸭血粉汤(花园路店)","c":"中餐厅","x":118.826788,"y":32.075841},{"id":"B00190D1B7","n":"又一顿菜馆","c":"中餐厅","x":118.824898,"y":32.079659},{"id":"B001915LPV","n":"南京林业大学一村餐厅","c":"中餐厅","x":118.814072,"y":32.0751},{"id":"B0019178RU","n":"水杉园风味餐厅","c":"中餐厅","x":118.813553,"y":32.08021},{"id":"B0019185F3","n":"锦福园江鲜私房菜","c":"中餐厅","x":118.822525,"y":32.071775},{"id":"B0FFF5MN49","n":"金陵之星大酒店·中餐厅","c":"中餐厅","x":118.812323,"y":32.07288},{"id":"B0FFF5PQJ9","n":"南京邮电大学(锁金村校区)食堂","c":"中餐厅","x":118.813571,"y":32.070669},{"id":"B0FFF9ZSWP","n":"锁金六村鸭血粉丝汤总店","c":"中餐厅","x":118.818667,"y":32.070112},{"id":"B0FFF9ZTFS","n":"小夏酥烧饼(锁金南路店)","c":"中餐厅","x":118.818525,"y":32.071018},{"id":"B0FFFA00Z4","n":"晶晶菜馆(锁金三村店)","c":"中餐厅","x":118.81369,"y":32.07362},{"id":"B0FFFA00ZZ","n":"朱记鸭血粉丝汤(锁金村店)","c":"中餐厅","x":118.813229,"y":32.073576},{"id":"B0FFFA011D","n":"六合猪头肉(猪头王)","c":"中餐厅","x":118.81334,"y":32.073337},{"id":"B0FFFA013C","n":"鲁豫家常菜(锁金村店)","c":"中餐厅","x":118.813706,"y":32.073416},{"id":"B0FFFA070V","n":"溢香轩砂锅坊(锁金村店)","c":"中餐厅","x":118.814342,"y":32.071543},{"id":"B0FFFA086R","n":"二村餐厅","c":"中餐厅","x":118.818576,"y":32.078404},{"id":"B0FFFPLWY9","n":"食全酒美(龙蟠路店)","c":"中餐厅","x":118.808518,"y":32.079613},{"id":"B0FFG0B4ZY","n":"特色椒盐排条坊","c":"中餐厅","x":118.819075,"y":32.070975},{"id":"B0FFGCBAO7","n":"京华汤包店","c":"中餐厅","x":118.815866,"y":32.072066},{"id":"B0FFGDR1FC","n":"南京林业大学-南大山公寓餐厅","c":"中餐厅","x":118.821336,"y":32.07592},{"id":"B0FFGUCEX1","n":"港记深井烧鹅饭(锁金村店)","c":"中餐厅","x":118.817577,"y":32.076002},{"id":"B0FFH2A0IF","n":"安之楠煲煲香(锁金村店)","c":"中餐厅","x":118.813366,"y":32.073548},{"id":"B0FFH9R0PI","n":"紫燕百味鸡(锁金村店)","c":"中餐厅","x":118.819376,"y":32.070672},{"id":"B0FFHBA1HX","n":"鸡鸣汤包(锁金村店)","c":"中餐厅","x":118.813435,"y":32.073565},{"id":"B0FFHDRTDY","n":"膳当家黄焖鸡米饭(南京林业大学店)","c":"中餐厅","x":118.817801,"y":32.075854},{"id":"B0FFHKMG8K","n":"老娘舅(南京紫金联合立方店)","c":"中餐厅","x":118.807116,"y":32.07947},{"id":"B0FFHNZFHL","n":"孙记淮南牛肉汤(花园路总店)","c":"中餐厅","x":118.824145,"y":32.079007},{"id":"B0FFHQK10R","n":"尹记大碗皮肚面小笼包","c":"中餐厅","x":118.825148,"y":32.079258},{"id":"B0FFHR60R6","n":"晋家门(常发广场)","c":"中餐厅","x":118.810631,"y":32.085995},{"id":"B0FFI9V8T2","n":"赣记江西米粉(南京林业大学店)","c":"中餐厅","x":118.817586,"y":32.075727},{"id":"B0FFIJRYJ1","n":"上海熏鱼名店","c":"中餐厅","x":118.819075,"y":32.070975},{"id":"B0FFILEEY4","n":"牛气冲天锅贴店(锁金四村)","c":"中餐厅","x":118.818548,"y":32.071465},{"id":"B0FFIPMJJJ","n":"烧烤单县羊肉馆(板仓街店)","c":"中餐厅","x":118.826039,"y":32.074454},{"id":"B0FFIRF4VH","n":"邻村二妮菜煎饼","c":"中餐厅","x":118.818775,"y":32.078003},{"id":"B0FFIXL429","n":"徐州杂粮煎饼(花园路15号小区店)","c":"中餐厅","x":118.823324,"y":32.081955},{"id":"B0FFJB2GHJ","n":"杨铭宇黄焖鸡米饭(常发广场店)","c":"中餐厅","x":118.810936,"y":32.08622},{"id":"B0FFJCU1TA","n":"丛野家烤肉店(国展南林大学店)","c":"中餐厅","x":118.81237,"y":32.072297},{"id":"B0FFJH7DNU","n":"增和记蒙自米线","c":"中餐厅","x":118.824182,"y":32.079011},{"id":"B0FFJZX6Y4","n":"淮南牛肉汤(南林东门店)","c":"中餐厅","x":118.826439,"y":32.076317},{"id":"B0FFK88IAI","n":"美味早点","c":"中餐厅","x":118.814463,"y":32.07139},{"id":"B0FFK9FHZE","n":"老头盖浇饭(常发广场店)","c":"中餐厅","x":118.811538,"y":32.085854},{"id":"B0FFKH3JU7","n":"金原鸭血粉丝汤总店(锁金村店)","c":"中餐厅","x":118.818372,"y":32.07099},{"id":"B0FFKX4JW0","n":"炒饭大师(南林东路店)","c":"中餐厅","x":118.824204,"y":32.079001},{"id":"B0FFL4EXZN","n":"南山翁新概念川菜(常发广场店)","c":"中餐厅","x":118.810532,"y":32.085556},{"id":"B0FFL8KEIP","n":"徐州牛羊肉汤","c":"中餐厅","x":118.821008,"y":32.08363},{"id":"B0FFMDFQ21","n":"小志炸串烧烤(锁金村店)","c":"中餐厅","x":118.813939,"y":32.071307},{"id":"B0G2AOBPV9","n":"米掌门煲仔饭(常发广场店)","c":"中餐厅","x":118.809891,"y":32.085244},{"id":"B0G2J5HHY3","n":"苏客(锁金村店)","c":"中餐厅","x":118.817029,"y":32.070985},{"id":"B0G3AYC8MU","n":"淮老大淮南牛肉汤","c":"中餐厅","x":118.817557,"y":32.075922},{"id":"B0GK29L8OD","n":"南湖中华面馆(锁金二村店)","c":"中餐厅","x":118.814928,"y":32.073662},{"id":"B0GUNOIUQK","n":"俺爹俺娘","c":"中餐厅","x":118.821064,"y":32.083522},{"id":"B0H147TREO","n":"豫皖特色小吃啥汤","c":"中餐厅","x":118.818329,"y":32.070929},{"id":"B0H1T7J5L2","n":"李记·酸菜黑鱼馆(花园路7号小区店)","c":"中餐厅","x":118.825619,"y":32.079103},{"id":"B0HAM6Z4O3","n":"新疆阿西木烧烤(常发广场店)","c":"中餐厅","x":118.8112,"y":32.085053},{"id":"B0HD35PKCK","n":"徐家大院平价菜馆(锁金中路店)","c":"中餐厅","x":118.815364,"y":32.072943},{"id":"B0HDJPSNFX","n":"胖子面馆(锁金村店)","c":"中餐厅","x":118.818571,"y":32.071437},{"id":"B0HG1ASBJ1","n":"爱尚二娃小馆·老牌酸菜鱼(02年创始店)","c":"中餐厅","x":118.817095,"y":32.074451},{"id":"B0HKCS6S9Y","n":"久石久铁板烧(常发广场店)","c":"中餐厅","x":118.810675,"y":32.086025},{"id":"B0HR2DSAGQ","n":"江阳渔港·家宴(红山路店)","c":"中餐厅","x":118.81214,"y":32.085058},{"id":"B0HROCMIA3","n":"功夫刀削面(常发广场店)","c":"中餐厅","x":118.811549,"y":32.0857},{"id":"B0HU2KNF8V","n":"篱笆小镇酸菜鱼捞饭(常发广场店)","c":"中餐厅","x":118.810941,"y":32.086169},{"id":"B0I1JYBDSH","n":"米食乐大食堂","c":"中餐厅","x":118.811171,"y":32.085266},{"id":"B0I1O7DMKM","n":"陈记百姓菜馆(常发广场店)","c":"中餐厅","x":118.811534,"y":32.085589},{"id":"B0I2O7UIE7","n":"张府园大碗面(花园路店)","c":"中餐厅","x":118.824976,"y":32.07963},{"id":"B0I63ZVM2C","n":"澳洲味道(锁金南路店)","c":"中餐厅","x":118.814759,"y":32.0715},{"id":"B0IA3OD0BX","n":"四川无名麻辣烫","c":"中餐厅","x":118.813309,"y":32.073535},{"id":"B0IBRANYWT","n":"小顽牛自助烤肉(红山路店)","c":"中餐厅","x":118.810975,"y":32.085475},{"id":"B0ID4CMVUC","n":"火山土菜馆","c":"中餐厅","x":118.81148,"y":32.084947},{"id":"B0IRZA0CFW","n":"鱼无双·家宴","c":"中餐厅","x":118.814082,"y":32.073713},{"id":"B0IUCC1M7I","n":"罗罐中米粉(龙蟠路店)","c":"中餐厅","x":118.810975,"y":32.085325},{"id":"B0IUHSN4L7","n":"徽真·广德锅子·皖南菜(锁金村总店)","c":"中餐厅","x":118.815257,"y":32.073339},{"id":"B0IURAQT70","n":"咖喱饭(公用金卡大厦店)","c":"中餐厅","x":118.812496,"y":32.07345},{"id":"B0J0R6EQT8","n":"南大山公寓餐厅","c":"中餐厅","x":118.817567,"y":32.076011},{"id":"B0J12D01YP","n":"原色私房菜(紫金联合立方广场店)","c":"中餐厅","x":118.807914,"y":32.079496},{"id":"B0J2UCYR4S","n":"章记猪脚饭(常发广场店)","c":"中餐厅","x":118.811375,"y":32.08596},{"id":"B0J31CISXE","n":"陈嵇面馆(锁金村店)","c":"中餐厅","x":118.813591,"y":32.073603},{"id":"B0J36ZP2UK","n":"兄弟排档(锁金中路店)","c":"中餐厅","x":118.8153,"y":32.073107},{"id":"B0J3JGR4FO","n":"老南昌拌粉·拌面(常发广场店)","c":"中餐厅","x":118.811175,"y":32.085275},{"id":"B0J3T6A90Z","n":"奉天玖福记沈阳鸡架(常发广场店)","c":"中餐厅","x":118.811532,"y":32.085369},{"id":"B0J6YSX6CD","n":"夏记小馆(国展中心店)","c":"中餐厅","x":118.808443,"y":32.075526},{"id":"B0JAK1KADF","n":"醉江南小菜馆","c":"中餐厅","x":118.825021,"y":32.079404},{"id":"B0JASH4SFP","n":"乾盛隆自助百汇(常发广场店)","c":"中餐厅","x":118.810229,"y":32.085654},{"id":"B0JBMAY6OF","n":"钱永记金陵素什锦","c":"中餐厅","x":118.819428,"y":32.070616},{"id":"B0JDOM9G7F","n":"小笼包猪油馄饨","c":"中餐厅","x":118.818733,"y":32.070076},{"id":"B0JG3CWP5B","n":"大风歌徐州菜(玄武湖国展中心店)","c":"中餐厅","x":118.80928,"y":32.075607},{"id":"B0JGXSV2A2","n":"蒙古大叔家(板仓街店)","c":"中餐厅","x":118.823035,"y":32.071928},{"id":"B0JK1UIIDL","n":"隆江猪脚饭(南京环保科技创业中心店)","c":"中餐厅","x":118.823462,"y":32.078915},{"id":"B0JKOHMJPQ","n":"姑娘手·陕西手工面·肉夹馍(六角广场店)","c":"中餐厅","x":118.810165,"y":32.080353},{"id":"B0JR7GDDHD","n":"七家湾牛肉锅贴店(锁金南路店)","c":"中餐厅","x":118.815257,"y":32.071613},{"id":"B0JRAAPPY9","n":"大汉土灶徐州菜(锁金村店)","c":"中餐厅","x":118.817652,"y":32.074144},{"id":"B0JRJSGYYZ","n":"吴记排档(花园路26号院店)","c":"中餐厅","x":118.820621,"y":32.084202},{"id":"B0JRPLWEKZ","n":"祥客基鲍汁肥牛鸡公煲(常发广场店)","c":"中餐厅","x":118.810963,"y":32.086171},{"id":"B0JRU9TQX8","n":"姐妹土豆粉·刀削面","c":"中餐厅","x":118.817702,"y":32.075812},{"id":"B0JULBGF2D","n":"小晶烧烤羊肉汤(南林大店)","c":"中餐厅","x":118.824038,"y":32.080325},{"id":"B0K075KFPX","n":"培夫·沙县小吃(红山南路柚米公寓店)","c":"中餐厅","x":118.808437,"y":32.084168},{"id":"B0K0F5GYTH","n":"黄蜀郎干锅鸡公煲(南京林业大学店)","c":"中餐厅","x":118.823525,"y":32.078675},{"id":"B0K0O9LWTT","n":"玲珑干锅(林业大学店)","c":"中餐厅","x":118.817662,"y":32.076006},{"id":"B0K12GEDBE","n":"刘记镇江锅盖面","c":"中餐厅","x":118.810819,"y":32.080399},{"id":"B0K13D2T5H","n":"金源鸭血粉丝汤","c":"中餐厅","x":118.825183,"y":32.07822},{"id":"B0K13Z564B","n":"锅友记·小地锅·家常菜(南林店)","c":"中餐厅","x":118.824825,"y":32.078575},{"id":"B0K1H5P72V","n":"胖老爷新式辣子鸡米饭","c":"中餐厅","x":118.825366,"y":32.078321},{"id":"B0K1KKG2TH","n":"优福餐厅(新庄花园店)","c":"中餐厅","x":118.807304,"y":32.08026},{"id":"B0K1X57RFT","n":"满口香菜煎饼","c":"中餐厅","x":118.817636,"y":32.076406},{"id":"B0K29XZLOK","n":"好有调铜炉鸡锅","c":"中餐厅","x":118.817638,"y":32.076093},{"id":"B0K2H4IAKW","n":"百润五塘小笼包(南林店)","c":"中餐厅","x":118.823441,"y":32.078875},{"id":"B0K2S559DY","n":"东北菜铁锅炖(常发广场店)","c":"中餐厅","x":118.810851,"y":32.085423},{"id":"B0K2XU0CYE","n":"董家味南京土菜馆","c":"中餐厅","x":118.820931,"y":32.083743},{"id":"B0K3MCLR8B","n":"霸王芝士火鸡烤冷面","c":"中餐厅","x":118.824143,"y":32.078614},{"id":"B0K3U5VKJF","n":"秦味坊老面馆","c":"中餐厅","x":118.824125,"y":32.078559},{"id":"B0K3USUHCM","n":"超大里脊肉饼摊","c":"中餐厅","x":118.817699,"y":32.076063},{"id":"B0K3Z9KKR7","n":"妙脆卤椒盐蹄髈(锁金村店)","c":"中餐厅","x":118.816273,"y":32.071583},{"id":"B0K6FRRVC7","n":"正宗兴化鱼丸","c":"中餐厅","x":118.819525,"y":32.070525},{"id":"B0K6KCW9FI","n":"霸碗盖码饭(南京新六角广场店)","c":"中餐厅","x":118.810892,"y":32.0814},{"id":"B0K6NA4JPE","n":"胜百川麻辣香锅(六角广场店)","c":"中餐厅","x":118.810525,"y":32.080375},{"id":"B0K6NM4BSG","n":"如意馄饨(南京玄武六角广场店)","c":"中餐厅","x":118.810499,"y":32.080397},{"id":"B0KB3HX74T","n":"小菜园新徽菜(南京玄武六角广场店)","c":"中餐厅","x":118.811157,"y":32.081311},{"id":"B0KB6N2PC9","n":"古楼兰新疆抓饭·拌面(六角广场店)","c":"中餐厅","x":118.810727,"y":32.080865},{"id":"B0KBC1K06N","n":"清味小厨","c":"中餐厅","x":118.815212,"y":32.073509},{"id":"B0KBK7GBXB","n":"不二臻味牛肉汤馆","c":"中餐厅","x":118.817625,"y":32.076235},{"id":"B0KD11FI2V","n":"老东门重庆鸡公煲(百沐千文化创意园店)","c":"中餐厅","x":118.823292,"y":32.078487},{"id":"B0KD11N5LX","n":"每味每客重庆麻辣烫","c":"中餐厅","x":118.824625,"y":32.078525},{"id":"B0KDJRJAL7","n":"张记泗洪擀面皮(六角广场玄武大道店)","c":"中餐厅","x":118.810825,"y":32.080825},{"id":"B0KKAMRVFV","n":"老城馄饨面条","c":"中餐厅","x":118.818709,"y":32.070129},{"id":"B0KKVHV80U","n":"米村拌饭(玄武常发广场店)","c":"中餐厅","x":118.810405,"y":32.085455},{"id":"B0KRCXDUO5","n":"杨记家常菜馆","c":"中餐厅","x":118.810285,"y":32.08547},{"id":"B0KUNHL410","n":"七家湾牛肉锅贴","c":"中餐厅","x":118.825125,"y":32.078675},{"id":"B0L01OGX7B","n":"酒酒难忘精酿小馆","c":"中餐厅","x":118.823707,"y":32.078552},{"id":"B0L0772MYQ","n":"大佬粗","c":"中餐厅","x":118.823994,"y":32.072169},{"id":"B0L0GC3Z3Y","n":"USO一心汤面(红山耀市店)","c":"中餐厅","x":118.810225,"y":32.084025},{"id":"B0L0SRKR5O","n":"东池便当(新庄六角广场店)","c":"中餐厅","x":118.810225,"y":32.080175},{"id":"B0L0ZZEB7C","n":"壶城味宗螺蛳粉(林业大学店)","c":"中餐厅","x":118.823895,"y":32.078723},{"id":"B0L12KT689","n":"糖小骨糖醋排骨","c":"中餐厅","x":118.819375,"y":32.070675},{"id":"B0L1ACJ99Q","n":"秦大嫂西安面馆(锁金村直营店)","c":"中餐厅","x":118.813385,"y":32.071178},{"id":"B0L1KKSX07","n":"香食有缘(六角广场玄武大道店)","c":"中餐厅","x":118.810157,"y":32.080407},{"id":"B0L1N5X136","n":"得福·重庆小面","c":"中餐厅","x":118.82366,"y":32.078698},{"id":"B0L1N6VZ9P","n":"吴记肉夹馍凉皮(锁金村店)","c":"中餐厅","x":118.814535,"y":32.071383},{"id":"B0L22L0S1I","n":"徐人记·烤肉筋卷饼(南京店)","c":"中餐厅","x":118.817675,"y":32.075925},{"id":"B0L22ZZBD1","n":"林化所美食街","c":"中餐厅","x":118.818275,"y":32.075075},{"id":"B0L2M10GDU","n":"徐州羊肉汤擀面皮","c":"中餐厅","x":118.824883,"y":32.079725},{"id":"B0L2MO0O35","n":"芳姐锅贴","c":"中餐厅","x":118.818259,"y":32.071187},{"id":"B0L31AU60N","n":"味好鲜生烫牛肉米线","c":"中餐厅","x":118.817875,"y":32.076375},{"id":"B0L3MUKORS","n":"双囍小馄饨(锁金村店)","c":"中餐厅","x":118.813875,"y":32.071425},{"id":"B0L67L1ZY1","n":"插花牛肉汤(锁金村店)","c":"中餐厅","x":118.813964,"y":32.07346},{"id":"B0LACMK5FY","n":"常熟炒浇面(常发广场店)","c":"中餐厅","x":118.811205,"y":32.086252},{"id":"B0LAYCXFO1","n":"顾和向生态土菜馆","c":"中餐厅","x":118.820775,"y":32.084075},{"id":"B0LB95SD4H","n":"咏哇美蛙美味(常发广场店)","c":"中餐厅","x":118.8108,"y":32.08543},{"id":"B0LBTZ56BR","n":"金陵小馆","c":"中餐厅","x":118.812201,"y":32.072877},{"id":"B0LD7R3W47","n":"鼎临丰六合猪头肉(市区店)","c":"中餐厅","x":118.819141,"y":32.070925},{"id":"B0LDRP9UZ2","n":"淮南特色土豆片","c":"中餐厅","x":118.823375,"y":32.078575},{"id":"B0LDSAMMXT","n":"和州小笼包","c":"中餐厅","x":118.817825,"y":32.076025},{"id":"B0LDTA6VCL","n":"卤香缘椒盐蹄髈","c":"中餐厅","x":118.816275,"y":32.071625},{"id":"B0LGCRU96U","n":"沙县小吃(148号店)","c":"中餐厅","x":118.811731,"y":32.085105},{"id":"B0LGD5H6K2","n":"南宁何叔生鲜老友粉(锁金村店)","c":"中餐厅","x":118.813336,"y":32.073528},{"id":"B0LGGX1JAW","n":"张记大碗面(林业大学店)","c":"中餐厅","x":118.824295,"y":32.078717},{"id":"B0LGJGN65W","n":"拌上瘾·烤肉拌饭(南林店)","c":"中餐厅","x":118.810775,"y":32.079725},{"id":"B0LGLPFVWR","n":"杨河有·福鼎肉片","c":"中餐厅","x":118.808824,"y":32.083982},{"id":"B0LGVRY7AI","n":"金陵欢喜碳锅.烧烤(四季龙虾)","c":"中餐厅","x":118.824623,"y":32.079049},{"id":"B0LKLK7KU5","n":"玖号幸福社区食堂·丽平餐饮","c":"中餐厅","x":118.823899,"y":32.081314},{"id":"B0LKNLR3CF","n":"安徽料理(南林香樟园店)","c":"中餐厅","x":118.817675,"y":32.076075},{"id":"B0LKPCZ5BV","n":"卡米米线","c":"中餐厅","x":118.813875,"y":32.071275},{"id":"B0LKSNH830","n":"南京林业大学-第二学生食堂","c":"中餐厅","x":118.813587,"y":32.080945},{"id":"B0LKTGVK9A","n":"石磨肠粉","c":"中餐厅","x":118.810175,"y":32.079725},{"id":"B0LKVK4BS3","n":"蛋黄狮子头·栗子牛肉","c":"中餐厅","x":118.819125,"y":32.070975},{"id":"B0LKXAJYZD","n":"蟹无恙肉蟹煲·砂锅鲜烧煲(南林店)","c":"中餐厅","x":118.822675,"y":32.083475},{"id":"B0LRVSK03V","n":"诗宴","c":"中餐厅","x":118.809142,"y":32.075481},{"id":"B0LRXZY1U8","n":"沈氏牛肉汤(常发广场店)","c":"中餐厅","x":118.811175,"y":32.085325},{"id":"B0LRY4VJD9","n":"安徽黄牛肉","c":"中餐厅","x":118.818698,"y":32.071054},{"id":"B0LUAUOVS5","n":"孙氏干拌烤鸭(南京林业大学店)","c":"中餐厅","x":118.823475,"y":32.078925},{"id":"B0M07MO8PE","n":"阿萤家味·台湾卤肉饭(南林店)","c":"中餐厅","x":118.823296,"y":32.078418},{"id":"B0M07ZNVM7","n":"古彭高皇·羊肉馆(玄武湖店)","c":"中餐厅","x":118.810822,"y":32.084018},{"id":"B0M099XL08","n":"陶记渔粉","c":"中餐厅","x":118.824182,"y":32.078293},{"id":"B0M0AB48X5","n":"香造·滋滋茄香梅花肉拌饭(南京玄武店)","c":"中餐厅","x":118.810225,"y":32.080775},{"id":"B0M0DGBSGA","n":"南京市玄武区梦之琪餐饮店","c":"中餐厅","x":118.813414,"y":32.073426},{"id":"B0M0GKYM0W","n":"一碗蘸水菜(南林店)","c":"中餐厅","x":118.823425,"y":32.079025},{"id":"B0M0K7MBKN","n":"林家瘦鸭子店","c":"中餐厅","x":118.824538,"y":32.078826},{"id":"B0M0NOQH1N","n":"酥肉小锅","c":"中餐厅","x":118.824025,"y":32.078675},{"id":"B0M0NSO7TH","n":"失控猫能量碗(红山耀市店)","c":"中餐厅","x":118.810779,"y":32.083379},{"id":"B0M0PYWNJD","n":"王记果木烤鸭","c":"中餐厅","x":118.813975,"y":32.080525},{"id":"B0M0TZCDQF","n":"南京八娃小吃部","c":"中餐厅","x":118.817165,"y":32.074348},{"id":"B0M0UZJASR","n":"陕西面馆","c":"中餐厅","x":118.823575,"y":32.078675},{"id":"B0M0V4IPLA","n":"未来小馆","c":"中餐厅","x":118.822925,"y":32.071775},{"id":"B0M0VRK2FK","n":"夜市牛牛家脆豆腐","c":"中餐厅","x":118.822917,"y":32.078637},{"id":"B0M0VSJ875","n":"付立根扬州药膳鸡","c":"中餐厅","x":118.810025,"y":32.083825},{"id":"B0M11C28Z9","n":"正宗水西门王家鸭子店","c":"中餐厅","x":118.819555,"y":32.070606},{"id":"B0M1JDQRG0","n":"星愿餐厅","c":"中餐厅","x":118.822003,"y":32.083814},{"id":"B0M1N1VNI0","n":"沙威玛传奇烤肉","c":"中餐厅","x":118.817525,"y":32.075975},{"id":"B0M1NCUFBQ","n":"独味叉骨","c":"中餐厅","x":118.818825,"y":32.078475},{"id":"B0M1OH44IT","n":"南京市职业病防治院食堂","c":"中餐厅","x":118.82595,"y":32.07575},{"id":"B0M1PL54A2","n":"隆江阿桂猪脚饭(南京林业大学店)","c":"中餐厅","x":118.82444,"y":32.07867},{"id":"B0M1YLCG88","n":"好记六合猪头肉(锁金村店)","c":"中餐厅","x":118.81545,"y":32.07285},{"id":"B0M23ZCXBW","n":"瑶记·现炒浇头(南京林业大学店)","c":"中餐厅","x":118.823425,"y":32.078475},{"id":"B0M245GMLR","n":"常发广场餐厅","c":"中餐厅","x":118.810925,"y":32.085725},{"id":"B0M2B9B7GO","n":"小谷姐姐麻辣香锅·麻辣烫(林大东门店)","c":"中餐厅","x":118.824875,"y":32.078825},{"id":"B0M2BZ6DXL","n":"芦笛传统螺蛳粉","c":"中餐厅","x":118.821965,"y":32.083832},{"id":"B0M2CYGT3W","n":"独一味冒菜","c":"中餐厅","x":118.812786,"y":32.071474},{"id":"B0M2DK72YW","n":"昭昭灵璧米线","c":"中餐厅","x":118.813942,"y":32.073455},{"id":"B0M2GSU3VC","n":"三米粥铺(锁金村店)","c":"中餐厅","x":118.816341,"y":32.074016},{"id":"B0M2HD9D40","n":"田淑蓉·爆汁茄仔烤肉饭(花园路店)","c":"中餐厅","x":118.823075,"y":32.083325},{"id":"B0M2JCHYFI","n":"摇滚炒鸡","c":"中餐厅","x":118.815175,"y":32.071525},{"id":"B0M2LSOMOK","n":"麦稻中式健康菜(南京常发广场店)","c":"中餐厅","x":118.811575,"y":32.085675},{"id":"B0M2PUNG4J","n":"原始部落烤串炸串夹饼","c":"中餐厅","x":118.817757,"y":32.075935},{"id":"B0M2SU5V5C","n":"清禾小食堂","c":"中餐厅","x":118.815396,"y":32.072866},{"id":"B0M2SZ52N6","n":"寻味鸭血粉丝(南林橙堡店)","c":"中餐厅","x":118.818525,"y":32.078475},{"id":"B0M2V9L4LF","n":"蓉姐冒菜","c":"中餐厅","x":118.812797,"y":32.071453},{"id":"B0M2XG3MM8","n":"汇爱万家社区食堂","c":"中餐厅","x":118.820125,"y":32.075025},{"id":"B0M304AD24","n":"黄家老母鸡汤饭","c":"中餐厅","x":118.823725,"y":32.078525},{"id":"B0M30688HM","n":"未来里小厨","c":"中餐厅","x":118.817075,"y":32.070975},{"id":"B0M30ABYYJ","n":"壹拾炭","c":"中餐厅","x":118.807525,"y":32.079225},{"id":"B0M32XORMV","n":"老妈蹄花南京玄武店","c":"中餐厅","x":118.810725,"y":32.080775},{"id":"B0M33CYBP9","n":"祖名豆腐(锁金东路店)","c":"中餐厅","x":118.819125,"y":32.070925},{"id":"B0M3BHPPAR","n":"弘兴餐饮店","c":"中餐厅","x":118.821625,"y":32.083025},{"id":"B0M3BUQ4TN","n":"安禾轩现炒小碗菜","c":"中餐厅","x":118.810988,"y":32.083403},{"id":"B0M3GUU1DH","n":"泗洪大饼(花园路店)","c":"中餐厅","x":118.821218,"y":32.083317},{"id":"B0M3NLP9PK","n":"金陵大碗皮肚面","c":"中餐厅","x":118.821217,"y":32.083347},{"id":"B0M3S69D07","n":"黄焖鸡米饭","c":"中餐厅","x":118.810175,"y":32.080625},{"id":"B0M3SRD8PV","n":"南京东北老盒饭","c":"中餐厅","x":118.819475,"y":32.074975},{"id":"B0M3UZPKP4","n":"东北酱骨头炖菜馆(原建宁路店)","c":"中餐厅","x":118.826246,"y":32.076572},{"id":"B0M3VO7M6N","n":"鼎爷肥肠","c":"中餐厅","x":118.819456,"y":32.070752},{"id":"B0M3VO7NUQ","n":"长旺轩小吃店","c":"中餐厅","x":118.824725,"y":32.078775},{"id":"B0M3XGID6Q","n":"东北老街·爆汁大油边拌饭(六角广场店)","c":"中餐厅","x":118.810125,"y":32.080925},{"id":"B0M62NU13B","n":"陈记快餐","c":"中餐厅","x":118.825629,"y":32.07897},{"id":"B0M65DI11X","n":"钱运来特色猪头肉(锁金东路店)","c":"中餐厅","x":118.818575,"y":32.070875},{"id":"B0M6JUF058","n":"卤小满金汤热卤","c":"中餐厅","x":118.817508,"y":32.076039},{"id":"B0M6LH5TWB","n":"大排档","c":"中餐厅","x":118.820725,"y":32.084175},{"id":"B0M6OZLXTQ","n":"老乡鸡(常发广场店)","c":"中餐厅","x":118.810604,"y":32.086007},{"id":"B0M6T75C2S","n":"菜饭骨头汤","c":"中餐厅","x":118.815299,"y":32.085725},{"id":"B0MA1AE93O","n":"2元烧烤(常发广场店)","c":"中餐厅","x":118.810939,"y":32.086192},{"id":"B0MA2CRW29","n":"黄金坛鹅(锁金村门店)","c":"中餐厅","x":118.819463,"y":32.070562},{"id":"B0MA5OR0E6","n":"刘记东北土豆泥拌饭","c":"中餐厅","x":118.823225,"y":32.078175},{"id":"B0MA9A8PE1","n":"张府园大碗面(锁金村店)","c":"中餐厅","x":118.81369,"y":32.073412},{"id":"B0MA9RB2UA","n":"内蒙古滕掌柜烤肉铺","c":"中餐厅","x":118.819125,"y":32.070925},{"id":"B0MACRX4C0","n":"南林红姐盖饭(南京市玄武区红姐盖浇饭)","c":"中餐厅","x":118.817959,"y":32.075444},{"id":"B0MADKHA1X","n":"品粥坊","c":"中餐厅","x":118.818355,"y":32.070982},{"id":"B0MADLJ2NC","n":"享来药膳鸡煲(林化所店)","c":"中餐厅","x":118.81758,"y":32.07607},{"id":"B0MAHAL9SG","n":"黄记老南京菜馆","c":"中餐厅","x":118.808625,"y":32.075675},{"id":"B0MALR886K","n":"沙县小吃","c":"中餐厅","x":118.813856,"y":32.071432},{"id":"B0MANLS3DL","n":"熊麻婆现炒浇头面·饭(南京花园路店)","c":"中餐厅","x":118.824649,"y":32.078771},{"id":"B0MASMG2VV","n":"每日现做紫米饭团","c":"中餐厅","x":118.823375,"y":32.078575},{"id":"B0MBD1GHRX","n":"春和府(玄武湖店)","c":"中餐厅","x":118.809885,"y":32.075205},{"id":"B0MD07S9Q0","n":"冒大仙","c":"中餐厅","x":118.810925,"y":32.085675},{"id":"B0MD0OTT2J","n":"德来福大碗面","c":"中餐厅","x":118.813399,"y":32.073556},{"id":"B0MD0RSESP","n":"唐人锅铁锅焖面·石锅煲(南京南林店)","c":"中餐厅","x":118.823875,"y":32.078575},{"id":"B0MD5CWF52","n":"老街汤包(锁金村店)","c":"中餐厅","x":118.818289,"y":32.070955},{"id":"B0MDAO67RR","n":"木多森中式健康菜(南京林业大学店)","c":"中餐厅","x":118.822825,"y":32.083525},{"id":"B0MDCD43K0","n":"罗云卤菜店","c":"中餐厅","x":118.819225,"y":32.070875},{"id":"B0MDJUJEY5","n":"土家鲜肉饼","c":"中餐厅","x":118.823391,"y":32.078666},{"id":"B0MDJUK1RO","n":"小夏烧饼店","c":"中餐厅","x":118.824975,"y":32.080775},{"id":"B0MDJXM30P","n":"鸿飞锅贴","c":"中餐厅","x":118.815375,"y":32.070575},{"id":"B0MDOOX6MK","n":"湘八爷辣椒炒肉","c":"中餐厅","x":118.823325,"y":32.078375},{"id":"B0MDS6C5R7","n":"曼玲粥(南京林业大学店)","c":"中餐厅","x":118.823375,"y":32.078825},{"id":"B0MDXL0C51","n":"开心馄饨(六角广场玄武大道店)","c":"中餐厅","x":118.810225,"y":32.080725},{"id":"B0MDYHVBS1","n":"有个丁老头成都冒烤鸭","c":"中餐厅","x":118.817606,"y":32.075887},{"id":"B0MG273PPP","n":"观丰餐厅","c":"中餐厅","x":118.809325,"y":32.073925},{"id":"B0MG2B1F1Z","n":"中鼎三珍麻辣拌麻辣烫(南林东路店)","c":"中餐厅","x":118.823975,"y":32.078375},{"id":"B0MG3K9FSD","n":"故里百味药膳鸡(林业大学店)","c":"中餐厅","x":118.824209,"y":32.078918},{"id":"B0MG74GHIH","n":"甜甜麻糍","c":"中餐厅","x":118.817578,"y":32.076048},{"id":"B0MGD9RCCT","n":"钟意亲家(国展中心店)","c":"中餐厅","x":118.808101,"y":32.075338},{"id":"B0MGHRTUB9","n":"顺意鸭血粉丝汤(林业大学店)","c":"中餐厅","x":118.826225,"y":32.074675},{"id":"B0MGJYAGWA","n":"南京林业大学小南门外卖架","c":"中餐厅","x":118.813225,"y":32.073525},{"id":"B0MGOAUJUB","n":"明宇豪雅饭店-和清料理","c":"中餐厅","x":118.808475,"y":32.083625},{"id":"B0MGZRJ87B","n":"嘟小铺私房砂锅乌叶蒸饭","c":"中餐厅","x":118.818699,"y":32.070139},{"id":"B0MK4HQJVE","n":"遇见小面(常发广场店)","c":"中餐厅","x":118.810897,"y":32.08569},{"id":"B0MK4MQ6X6","n":"渝潘记酸辣粉","c":"中餐厅","x":118.823725,"y":32.078675},{"id":"B0MKAK4YT8","n":"捞派小厨","c":"中餐厅","x":118.810897,"y":32.08569},{"id":"B0MKBHNL76","n":"德裕祥·鸭子店","c":"中餐厅","x":118.817975,"y":32.070875},{"id":"B0MKH6DVY6","n":"拌将麻辣烫","c":"中餐厅","x":118.811009,"y":32.08595},{"id":"B0MKK9UTB4","n":"福顺小馆(南京常发广场店)","c":"中餐厅","x":118.811475,"y":32.086075},{"id":"B0MKKUT32G","n":"老赵现炒浇头面","c":"中餐厅","x":118.825616,"y":32.079085},{"id":"B0MKNRLBUJ","n":"鸡公煲林化所店","c":"中餐厅","x":118.817475,"y":32.074575},{"id":"B0MKON25KM","n":"煎个饼(南林东门店)","c":"中餐厅","x":118.824225,"y":32.079025},{"id":"B0MKOO3RUU","n":"知味馄饨","c":"中餐厅","x":118.823275,"y":32.078525},{"id":"B0MKPBRTZ2","n":"邳州擀面皮","c":"中餐厅","x":118.817975,"y":32.076325},{"id":"B0MKPXUG7C","n":"鸡喜品辣子鸡(南京常发广场店)","c":"中餐厅","x":118.810825,"y":32.084975},{"id":"B0MKR1TZJ5","n":"栋隆湘堂","c":"中餐厅","x":118.821936,"y":32.073377},{"id":"B0MKSLBVK8","n":"掌煲匠花雕醉鸡煲(南京中山陵店)","c":"中餐厅","x":118.823675,"y":32.078425},{"id":"B0MKYHYUHS","n":"淮南牛肉汤","c":"中餐厅","x":118.812975,"y":32.082125},{"id":"B0MR3D1YIR","n":"霸味阿妈乌鸡米线","c":"中餐厅","x":118.823858,"y":32.078179},{"id":"B0MRB693XC","n":"轻元素中式健康餐(南林东门店)","c":"中餐厅","x":118.823525,"y":32.078975},{"id":"B0MRG5MIP2","n":"佘小四新一代黄焖鸡花园路店","c":"中餐厅","x":118.825025,"y":32.078825},{"id":"B0MRNO8UO0","n":"网·红脆皮五花肉黑金叉烧","c":"中餐厅","x":118.823375,"y":32.078925},{"id":"B0MRPNHXRU","n":"晚风海鲜炒饭","c":"中餐厅","x":118.817625,"y":32.076225},{"id":"B0MRS65GVV","n":"萧舆叁叁·滇味阿妈乌鸡米线(南林店)","c":"中餐厅","x":118.824125,"y":32.078275},{"id":"B0MRZ94SAD","n":"煲千万鸡公煲(南林大学店)","c":"中餐厅","x":118.823625,"y":32.078525},{"id":"B0MU4LBK96","n":"内蒙拉丝奶豆腐饼","c":"中餐厅","x":118.825175,"y":32.079425},{"id":"B0MU7B4G19","n":"李记黄焖鸡米饭","c":"中餐厅","x":118.823575,"y":32.078925},{"id":"B0MU9MYT6E","n":"袁记煲仔饭(林业大学店)","c":"中餐厅","x":118.823925,"y":32.078675},{"id":"B0MUBR70FE","n":"沙县小吃(南林橙堡店)","c":"中餐厅","x":118.818525,"y":32.078425},{"id":"B0MUDLK1U4","n":"福源卤菜店","c":"中餐厅","x":118.819202,"y":32.070872},{"id":"B0MUGMIYP7","n":"侯府宴(六角广场店)","c":"中餐厅","x":118.810566,"y":32.080367},{"id":"B0MUK1YI20","n":"雲贵里云南铜锅米线(常发广场店)","c":"中餐厅","x":118.810536,"y":32.08569},{"id":"B0MUKOZNX9","n":"重庆溢碗面","c":"中餐厅","x":118.817714,"y":32.076101},{"id":"B0MUKX0C9F","n":"安家桂花汤圆(锁金村店)","c":"中餐厅","x":118.814754,"y":32.071468},{"id":"B0MUN73HLN","n":"小蛮椒麻辣烫麻辣拌(红山耀市店)","c":"中餐厅","x":118.810147,"y":32.083852},{"id":"B0MUVZVVD2","n":"徐家蝎子","c":"中餐厅","x":118.813371,"y":32.07117},{"id":"B0FFFFOUXJ","n":"西安特色面馆(花园路店)","c":"中餐厅","x":118.824648,"y":32.080122},{"id":"B0FFHVMVDY","n":"西安面馆(板仓街店)","c":"中餐厅","x":118.823574,"y":32.072366},{"id":"B0FFI8961I","n":"星巴克(常发广场店)","c":"咖啡厅","x":118.809992,"y":32.085263},{"id":"B0J2T5WIP6","n":"星巴克咖啡(南京六角广场店)","c":"咖啡厅","x":118.809986,"y":32.080611},{"id":"B001909FIV","n":"兰州拉面(锁金南路店)","c":"中餐厅","x":118.814323,"y":32.071556},{"id":"B001909FO0","n":"老马正宗兰州拉面馆(花园路店)","c":"中餐厅","x":118.825311,"y":32.079243},{"id":"B00190ABQH","n":"兰州拉面(锁金北路店)","c":"中餐厅","x":118.813249,"y":32.073519},{"id":"B0FFFT0QUD","n":"新疆巴依老爷烤肉王(板仓街店)","c":"中餐厅","x":118.823924,"y":32.07211},{"id":"B0FFHQALP1","n":"青麦家精品牛肉面","c":"中餐厅","x":118.817669,"y":32.075964},{"id":"B0FFJ1EY9T","n":"正宗兰州牛肉拉面(花园路7号小区店)","c":"中餐厅","x":118.824517,"y":32.08029},{"id":"B0L1VSBLNN","n":"兰州牛肉面(林业大学店)","c":"中餐厅","x":118.817682,"y":32.076154},{"id":"B0M254BTUC","n":"兰州纯汤牛肉面","c":"中餐厅","x":118.818691,"y":32.078466},{"id":"B0M311DA89","n":"穆清河兰州牛肉面(南京常发广场店)","c":"中餐厅","x":118.810875,"y":32.085675},{"id":"B0M3X7JZKM","n":"回本味小吃店","c":"中餐厅","x":118.821642,"y":32.083012},{"id":"B0MR5UHN5E","n":"兰州牛肉面","c":"中餐厅","x":118.812775,"y":32.071475},{"id":"B0JR4CA6VR","n":"安庆馄饨(常发广场店)","c":"中餐厅","x":118.811175,"y":32.086289},{"id":"B0K6O9YYJT","n":"箸福·夜上海(名湖美景店)","c":"中餐厅","x":118.808139,"y":32.075406}],"mid_records":{"中餐厅":382,"餐饮相关":128,"快餐厅":64,"咖啡厅":30,"冷饮店":27,"外国餐厅":15,"糕饼店":14,"茶艺馆":9,"休闲餐饮":5,"甜品店":4},"center":[118.816969,32.078892],"crowd":{"devices":695963,"window":"2026-12-19 至 2026-12-25","dims":{"性别":{"男占比":0.6017,"女占比":0.3983},"年龄":{"19-24岁占比":0.3302,"25-29岁占比":0.2785,"30-34岁占比":0.0686,"35-39岁占比":0.0693,"40-44岁占比":0.0553,"45-49岁占比":0.0577,"50-54岁占比":0.0414,"55-59岁占比":0.0339,"60-64岁占比":0.0258,"65岁以上占比":0.0394},"学历":{"专科占比":0.0827,"本科占比":0.5537,"硕士占比":0.3035,"博士占比":0.0601},"是否有车":{"有车占比":0.179},"资产等级":{"等级1占比":0.0156,"等级2占比":0.1177,"等级3占比":0.4778,"等级4占比":0.389},"消费水平":{"等级1占比":0.0133,"等级2占比":0.088,"等级3占比":0.1862,"等级4占比":0.7125}}}}</script>
+<script>
+// Inline in generated pages. Owns mounting and filtering of a fixed overlay set.
+// Counts describe mounted objects and the applied filter, not pixels in the viewport.
+// onChange(counts) runs synchronously during construction, before this function
+// returns. Use counts in that callback; the caller's layer variable is not set yet.
+function createMapOverlayLayer({ map, entries, expectedCount = (entries ? entries.length : 0),
+  visible = true, filter = () => true, onChange = () => {} }) {
+  if (!Array.isArray(entries) || !Number.isInteger(expectedCount) || expectedCount < 0
+      || entries.length !== expectedCount) {
+    throw new Error('业务图层对象数量与有效数据数量不一致');
+  }
+  if (typeof filter !== 'function' || typeof onChange !== 'function') {
+    throw new Error('业务图层筛选和状态回调必须是函数');
+  }
+  const rows = entries.map(entry => ({ ...entry, id: String(entry.id == null ? '' : entry.id) }));
+  if (rows.some(row => !row.id.trim() || !row.overlay
+      || typeof row.overlay.getMap !== 'function')
+      || new Set(rows.map(row => row.id)).size !== rows.length
+      || new Set(rows.map(row => row.overlay)).size !== rows.length) {
+    throw new Error('业务图层需要唯一要素 ID 和独立的 JSAPI 覆盖物');
+  }
+
+  const group = new AMap.OverlayGroup(rows.map(row => row.overlay));
+  const defaults = { enabled: Boolean(visible), filter };
+  let state = { ...defaults };
+  let shown = new Set();
+  let disposed = false;
+
+  function stats() {
+    const mounted = disposed ? [] : rows.filter(row => row.overlay.getMap() === map);
+    return { total: expectedCount, mounted: mounted.length,
+      visible: mounted.filter(row => shown.has(row.id)).length,
+      enabled: !disposed && state.enabled };
+  }
+
+  function apply(next) {
+    if (disposed) throw new Error('业务图层已销毁');
+    if (typeof next.filter !== 'function') throw new Error('业务图层筛选必须是函数');
+    const mounted = stats().mounted;
+    if (mounted !== expectedCount) {
+      throw new Error('业务图层挂载不完整：' + mounted + '/' + expectedCount);
+    }
+    // Resolve the complete predicate first: a bad filter must not partially hide rows.
+    const decisions = rows.map(row => next.enabled && Boolean(next.filter(row.data)));
+    rows.forEach((row, index) => {
+      if (decisions[index]) row.overlay.show();
+      else row.overlay.hide();
+    });
+    state = next;
+    shown = new Set(rows.filter((row, index) => decisions[index]).map(row => row.id));
+    const counts = stats();
+    onChange(counts);
+    return counts;
+  }
+
+  try {
+    map.add(group);
+    apply(state); // Reject silent SDK mounting failures before the page reports ready.
+  } catch (error) {
+    map.remove(group);
+    throw error;
+  }
+
+  return {
+    stats,
+    setVisible(enabled) { return apply({ ...state, enabled: Boolean(enabled) }); },
+    setFilter(predicate) { return apply({ ...state, filter: predicate }); },
+    reset() { return apply({ ...defaults }); },
+    dispose() {
+      if (disposed) return;
+      map.remove(group);
+      disposed = true;
+      shown.clear();
+      onChange(stats());
+    },
+  };
+}
+
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtW = v => (v/10000).toFixed(v>=1000000?0:1) + "万";
+const fmtN = v => Math.round(v).toLocaleString("zh-CN");
+const DATA = JSON.parse($("bizData").textContent.replace(/<\\\//g, "</"));
+const POIS = DATA.pois, MIX = DATA.mid_records, CROWD = DATA.crowd, CENTER = DATA.center;
+
+/* ================= 品类/点位模板 ================= */
+const CATS = {
+  milktea: { name:"奶茶茶饮", ticket:16, material:.38, labor:11000, fee:68000, equip:60000, deco:1500, perStaff:4500, baseConv:.020, sat:40, area:25 },
+  snack:   { name:"小吃快餐", ticket:22, material:.42, labor:14000, fee:58000, equip:80000, deco:1800, perStaff:4800, baseConv:.016, sat:60, area:45 },
+  noodle:  { name:"面馆粉店", ticket:24, material:.40, labor:15000, fee:50000, equip:75000, deco:1800, perStaff:4800, baseConv:.014, sat:50, area:55 },
+  coffee:  { name:"咖啡", ticket:20, material:.32, labor:12000, fee:98000, equip:110000, deco:2200, perStaff:5000, baseConv:.012, sat:25, area:35 },
+  hotpot:  { name:"火锅正餐", ticket:75, material:.45, labor:32000, fee:128000, equip:180000, deco:2600, perStaff:5200, baseConv:.006, sat:20, area:150 },
+};
+const SITES = {
+  campus: { name:"校园店(南林大新庄)", flow:99423, flowNote:"样本7日去重到达69.6万台÷7的日均近似口径", rent:180, real:true, lng:CENTER[0], lat:CENTER[1], comp:{milktea:27,snack:192,noodle:60,coffee:30,hotpot:40} },
+  community: { name:"社区店(锁金村片区·模拟)", flow:18000, flowNote:"模拟参考值", rent:120, real:false, lng:118.8123, lat:32.0705, comp:{milktea:8,snack:35,noodle:16,coffee:5,hotpot:10} },
+  mall: { name:"商场店(模拟商圈)", flow:35000, flowNote:"模拟参考值", rent:320, real:false, lng:118.7965, lat:32.0605, comp:{milktea:14,snack:40,noodle:12,coffee:12,hotpot:18} },
+};
+const CATCOLORS = {"中餐厅":"#e02b2b","餐饮相关":"#b26a00","快餐厅":"#e67e22","咖啡厅":"#8e44ad","冷饮店":"#1a73e8","外国餐厅":"#16a085","糕饼店":"#d35400","茶艺馆":"#27ae60","休闲餐饮":"#7f8c8d","甜品店":"#c2185b"};
+
+/* ================= 状态 ================= */
+const LSKEY = "franchiseMapDesk.v1";
+let P = { site:"campus", cat:"milktea", budget:400000, area:25, exp:"new", presence:"full", risk:"mid",
+  fee:null, equip:null, deco:null, rent:null, labor:null, material:null, ticket:null, conv:null, misc:8000, depositMonths:3 };
+let history = [], plans = [], versions = [];
+function loadLS(){ try{ const s = JSON.parse(localStorage.getItem(LSKEY)||"{}");
+  if(s.P) P = {...P, ...s.P}; history = s.history||[]; plans = s.plans||[]; versions = s.versions||[]; }catch(e){} }
+function saveLS(){ try{ localStorage.setItem(LSKEY, JSON.stringify({P, history, plans, versions})); }catch(e){} }
+
+/* ================= 测算模型 ================= */
+function eff(){
+  const c = CATS[P.cat], s = SITES[P.site];
+  const area = P.area || c.area;
+  const fee = P.fee == null ? c.fee : P.fee, equip = P.equip == null ? c.equip : P.equip;
+  const deco = (P.deco == null ? c.deco : P.deco) * area;
+  const rentM = (P.rent == null ? s.rent : P.rent) * area;
+  const labor = P.labor == null ? c.labor : P.labor;
+  const material = P.material == null ? c.material : P.material;
+  const ticket = P.ticket == null ? c.ticket : P.ticket;
+  const expF = P.exp==="new" ? .85 : P.exp==="some" ? .95 : 1.05;
+  const presF = P.presence==="full" ? 1 : P.presence==="part" ? .95 : .9;
+  const compN = s.comp[P.cat] == null ? 10 : s.comp[P.cat];
+  const compF = 1/(1+compN/c.sat);
+  const conv = (P.conv == null ? c.baseConv : P.conv) * expF * presF * compF;
+  const invest = fee + equip + deco + rentM*P.depositMonths + P.misc;
+  return {c, s, area, fee, equip, deco, rentM, labor, material, ticket, expF, presF, compN, compF, conv, invest};
+}
+function scen(e, k){
+  const mult = {opt:1.25, mid:1, pes:.72}[k];
+  const daily = Math.min(e.s.flow * e.conv * mult, e.area * 14);
+  const revM = daily * e.ticket * 30;
+  const costM = revM*e.material + e.rentM + e.labor + revM*.06;
+  const profit = revM - costM;
+  const beDaily = (e.ticket*(1-e.material-.06)>0 ? (e.rentM+e.labor)/(30*e.ticket*(1-e.material-.06)) : Infinity);
+  const payback = profit>0 ? e.invest/profit : Infinity;
+  return {daily, revM, costM, profit, beDaily, payback};
+}
+function calc(){ const e = eff(); return {e, opt:scen(e,"opt"), mid:scen(e,"mid"), pes:scen(e,"pes")}; }
+
+/* ================= SVG 图表 ================= */
+function bars(el, entries, opts={}){
+  const W=560, padL=opts.padL||110, padT=6, rowH=26, H=padT*2+entries.length*rowH;
+  const max = Math.max(...entries.map(e=>e[1]), 1);
+  let s = '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(opts.label||"条形图")+'">';
+  entries.forEach((e,i)=>{ const y=padT+i*rowH, w=Math.max(2, e[1]/max*(W-padL-70));
+    s += '<text x="'+(padL-8)+'" y="'+(y+17)+'" text-anchor="end" class="lm">'+esc(e[0])+'</text>';
+    s += '<rect class="'+(opts.alt&&i%2?"bar-b":"bar-a")+'" x="'+padL+'" y="'+(y+4)+'" width="'+w+'" height="16" rx="3"></rect>';
+    s += '<text x="'+(padL+w+6)+'" y="'+(y+17)+'">'+esc(opts.fmt?opts.fmt(e[1]):e[1])+(opts.suffix||"")+'</text>'; });
+  el.innerHTML = s+"</svg>";
+}
+function lineChart(el, pts, opts={}){
+  const W=640,H=220,pL=54,pR=16,pT=14,pB=30;
+  if(!pts.length){ el.innerHTML='<div class="muted small">暂无记录。到「投资测算」保存快照后，这里会形成长期趋势。</div>'; return; }
+  const xs=pts.map(p=>p.t), ys=pts.map(p=>p.v);
+  const ymin=Math.min(...ys,0), ymax=Math.max(...ys,1);
+  const X=i=>pL+(pts.length===1?0.5:i/(pts.length-1))*(W-pL-pR);
+  const Y=v=>pT+(1-(v-ymin)/(ymax-ymin||1))*(H-pT-pB);
+  let s='<svg class="chart" viewBox="0 0 '+W+' '+H+'">';
+  for(let g=0;g<=3;g++){ const v=ymin+(ymax-ymin)*g/3, y=Y(v);
+    s+='<line class="gd" x1="'+pL+'" y1="'+y+'" x2="'+(W-pR)+'" y2="'+y+'"/><text x="'+(pL-6)+'" y="'+(y+4)+'" text-anchor="end" class="lm">'+esc(opts.fmt?opts.fmt(v):Math.round(v))+'</text>'; }
+  s+='<polyline fill="none" stroke="var(--html-theme-accent)" stroke-width="2" points="'+pts.map((p,i)=>X(i)+","+Y(p.v)).join(" ")+'"/>';
+  pts.forEach((p,i)=>{ s+='<circle cx="'+X(i)+'" cy="'+Y(p.v)+'" r="3.4" fill="var(--html-theme-accent)"><title>'+esc(p.label)+'</title></circle>'; });
+  const step=Math.max(1,Math.ceil(pts.length/6));
+  pts.forEach((p,i)=>{ if(i%step===0||i===pts.length-1) s+='<text x="'+X(i)+'" y="'+(H-8)+'" text-anchor="middle" class="lm">'+esc(p.t.startsWith("客单")?p.t:p.t.slice(5))+'</text>'; });
+  el.innerHTML=s+"</svg>";
+}
+
+/* ================= 测算渲染 ================= */
+function payTxt(m){ return m===Infinity||m>600 ? "难以回本" : m.toFixed(1)+" 个月"; }
+function renderCalc(){
+  const {e,opt,mid,pes} = calc();
+  const budgetGap = e.invest - P.budget;
+  const riskLines = [];
+  if(budgetGap>0) riskLines.push("总投入超出预算 "+fmtW(budgetGap)+"，需压缩店型/装修或提高预算。");
+  if(mid.payback>24) riskLines.push("中性情景回本超过24个月，超出多数个体加盟商承受区间。");
+  if(pes.profit<=0) riskLines.push("悲观情景月净利为负，存在持续亏损风险。");
+  if(P.exp==="new") riskLines.push("首次开店：模型已按 0.85 折减转化率，另建议预留≥3个月运营资金。");
+  if(P.presence==="none") riskLines.push("托管经营：转化率×0.9，且需另计代管费（本模型未含），回报稳定性下降。");
+  riskLines.push("客流为演示参考值，签约前务必实地蹲点核验。");
+  const verdict = pes.profit>0 && mid.payback<=18 && budgetGap<=0 ? "值得认真考察" :
+    mid.profit>0 && mid.payback<=30 ? "谨慎评估，先核验客流" : "当前参数下不建议投入";
+  $("wOverview").innerHTML =
+    '<div class="kpis">'+
+    kpi(fmtW(e.invest),"总投入")+kpi(fmtW(mid.revM),"中性月营收")+kpi(fmtW(mid.profit),"中性月净利")+
+    kpi(payTxt(mid.payback),"中性回本")+kpi(Math.ceil(mid.beDaily)+" 单/日","盈亏平衡")+kpi(verdict,"综合判断")+'</div>'+
+    '<div class="card"><h3>通俗判断</h3><p style="font-size:13px">'+esc(
+      "在「"+e.s.name+"」开一家 "+e.area+"㎡ 的"+e.c.name+"店：总投入约"+fmtW(e.invest)+"，中性情景每天约"+Math.round(mid.daily)+"单、月营收"+fmtW(mid.revM)+"，扣掉原料/房租/人力后月净利约"+fmtW(mid.profit)+"，静态回本约"+payTxt(mid.payback)+"。每天至少卖"+Math.ceil(mid.beDaily)+"单才不亏。")+
+    '</p><div class="callout"><b>风险提示</b><ul>'+(riskLines.length?riskLines.map(r=>"<li>"+esc(r)+"</li>").join(""):"<li>未发现红线风险，仍需实地核验。</li>")+'</ul></div>'+
+    '<p class="small muted">回本为静态口径（总投入÷月净利），未计爬坡期与资金成本，实际通常更长。本工具不代替投资决策。</p></div>'+
+    '<div class="card"><h3>三情景速览</h3>'+scenTable(opt,mid,pes)+'</div>'+
+    '<div class="card"><h3>操作</h3><button class="btn primary" id="snapBtn">保存本次测算快照（进入长期记录）</button> <button class="btn" id="planBtn">存为对比方案</button> <button class="btn" id="verBtn">保存版本</button></div>';
+  $("snapBtn").onclick = ()=>{ addSnapshot(); };
+  $("planBtn").onclick = ()=>{ plans.push({name:e.c.name+"·"+e.s.name+"·"+new Date().toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit"}), P:{...P}, t:new Date().toISOString()}); saveLS(); renderCompare(); renderCalc(); alert("已存为对比方案，见「方案与版本」。"); };
+  $("verBtn").onclick = ()=>{ versions.push({t:new Date().toISOString(), P:{...P}, note:e.c.name+"/"+e.s.name}); saveLS(); renderCompare(); alert("版本已保存，可在「方案与版本」回退。"); };
+
+  $("wInvest").innerHTML = '<div class="card"><h3>一次性投入</h3><table><tr><th>项目</th><th class="num">金额</th><th>口径</th></tr>'+
+    row("加盟费",e.fee,"品类参考(模拟)，可改")+row("设备",e.equip,"品类参考(模拟)，可改")+row("装修",e.deco,e.area+"㎡ × 单价(模拟)")+
+    row("房租押金",e.rentM*P.depositMonths,"月租×"+P.depositMonths+"个月")+row("开办杂费",P.misc,"证照/首批物料等(模拟)")+
+    '<tr><td><b>合计</b></td><td class="num"><b>'+fmtW(e.invest)+'</b></td><td>'+(budgetGap>0?'<span style="color:#c0392b">超预算 '+fmtW(budgetGap)+'</span>':'预算 '+fmtW(P.budget)+' 内')+'</td></tr></table></div>'+
+    '<div class="card"><h3>月度成本（中性营收下）</h3><table><tr><th>项目</th><th class="num">金额/月</th></tr>'+
+    row("原料",mid.revM*e.material,"营收×"+Math.round(e.material*100)+"%")+row("房租",e.rentM,(P.rent == null ? e.s.rent : P.rent)+"元/㎡/月 × "+e.area+"㎡"+(P.rent==null?"（模拟）":"（自填）"))+
+    row("人力",e.labor,"品类参考(模拟)")+row("水电杂费",mid.revM*.06,"营收×6%")+
+    '<tr><td><b>合计</b></td><td class="num"><b>'+fmtW(mid.costM)+'</b></td></tr></table></div>';
+
+  $("wRevenue").innerHTML = '<div class="card"><h3>位置数据 → 营收漏斗（中性）</h3><table>'+
+    row2("日均流量参考", fmtN(e.s.flow)+(e.s.real?" 台/日":" 人次/日"), e.s.flowNote+(e.s.real?"（样本近似）":""))+
+    row2("品类基础转化率", ((P.conv??e.c.baseConv)*100).toFixed(1)+"%", "模型假设(模拟)")+
+    row2("竞争折减", "×"+e.compF.toFixed(2), "同品类 "+e.compN+" 家 / 饱和系数 "+e.c.sat+(e.s.real?"；校园竞争数为预设参数":""))+
+    row2("经验/在店系数", "×"+(e.expF*e.presF).toFixed(2), "画像适配")+
+    row2("有效转化率", (e.conv*100).toFixed(2)+"%", "上述相乘")+
+    row2("日单量", Math.round(mid.daily)+" 单", "客流×转化率，受产能上限 "+e.area*14+" 单约束")+
+    row2("客单价", e.ticket+" 元", e.s.real?"校园锚点：样本人均中位数22元(品类调整)":"品类参考(模拟)")+
+    row2("月营收", fmtW(mid.revM), "日单×客单×30")+'</table>'+
+    '<div class="callout small">客流口径说明：校园日均值由「7日去重到达设备数÷7」近似，含重复到访会被低估、设备≠自然人；仅作漏斗输入参考，非精确到店人数。</div></div>'+
+    '<div class="card"><h3>三情景对比</h3>'+scenTable(opt,mid,pes)+'</div>';
+
+  const sensRows = [["opt","乐观 ×1.25",opt],["mid","中性 ×1.0",mid],["pes","悲观 ×0.72",pes]];
+  $("wSens").innerHTML = '<div class="card"><h3>敏感性：客流转化 ±波动</h3>'+scenTable(opt,mid,pes)+
+    '<p class="small muted">乐观/悲观在有效转化率上施加 +25%/−28% 冲击，其余参数不变。</p></div>'+
+    '<div class="card"><h3>回本周期对客单价的敏感度（中性客流）</h3><div id="sensChart"></div></div>';
+  const pts = [];
+  for(let d=-6;d<=6;d+=2){ const t=e.ticket+d; if(t<=2) continue;
+    const rev=mid.daily*t*30, pr=rev-rev*e.material-e.rentM-e.labor-rev*.06;
+    pts.push({t:"客单"+t, v:pr>0?+(e.invest/pr).toFixed(1):60, label:"客单"+t+"元 → 回本"+(pr>0?(e.invest/pr).toFixed(1)+"月":"难回本")}); }
+  lineChart($("sensChart"), pts, {fmt:v=>v+"月"});
+
+  renderCompare();
+  $("mapCalcLine").innerHTML = esc(e.c.name+" · "+e.s.name)+"<br>中性月净利 <b>"+fmtW(mid.profit)+"</b> · 回本 <b>"+payTxt(mid.payback)+"</b>";
+}
+function kpi(v,l){ return '<div class="kpi"><div class="v">'+esc(v)+'</div><div class="l">'+esc(l)+'</div></div>'; }
+function row(a,b,c){ return '<tr><td>'+esc(a)+'</td><td class="num">'+fmtW(b)+'</td><td class="small muted">'+esc(c)+'</td></tr>'; }
+function row2(a,b,c){ return '<tr><td>'+esc(a)+'</td><td class="num"><b>'+esc(b)+'</b></td><td class="small muted">'+esc(c)+'</td></tr>'; }
+function scenTable(opt,mid,pes){
+  const rows=[["月营收",x=>fmtW(x.revM)],["月净利",x=>fmtW(x.profit)],["日单量",x=>Math.round(x.daily)+" 单"],["盈亏平衡",x=>Math.ceil(x.beDaily)+" 单/日"],["静态回本",x=>payTxt(x.payback)]];
+  return '<table><tr><th>指标</th><th class="num">乐观</th><th class="num">中性</th><th class="num">悲观</th></tr>'+
+    rows.map(r=>'<tr><td>'+r[0]+'</td><td class="num">'+r[1](opt)+'</td><td class="num"><b>'+r[1](mid)+'</b></td><td class="num">'+r[1](pes)+'</td></tr>').join("")+'</table>';
+}
+function renderCompare(){
+  let h = '<div class="card"><h3>多方案对比</h3>';
+  if(!plans.length) h += '<p class="muted small">暂无方案。在总览页点「存为对比方案」。</p>';
+  else {
+    h += '<table><tr><th>方案</th><th class="num">总投入</th><th class="num">中性月净利</th><th class="num">回本</th><th></th></tr>';
+    plans.forEach((pl,i)=>{ const saved={...P}; P={...P,...pl.P}; const r=calc(); P=saved;
+      h += '<tr><td>'+esc(pl.name)+'</td><td class="num">'+fmtW(r.e.invest)+'</td><td class="num">'+fmtW(r.mid.profit)+'</td><td class="num">'+payTxt(r.mid.payback)+'</td><td><button class="btn sm" data-load="'+i+'">应用</button> <button class="btn sm" data-del="'+i+'">删</button></td></tr>'; });
+    h += '</table>';
+  }
+  h += '</div><div class="card"><h3>版本记录（回退需确认）</h3>';
+  if(!versions.length) h += '<p class="muted small">暂无版本。在总览页点「保存版本」。</p>';
+  else { h += '<table><tr><th>时间</th><th>说明</th><th></th></tr>';
+    versions.slice().reverse().forEach((v,ri)=>{ const i=versions.length-1-ri;
+      h += '<tr><td>'+esc(new Date(v.t).toLocaleString("zh-CN"))+'</td><td>'+esc(v.note)+'</td><td><button class="btn sm" data-ver="'+i+'">回退到此版本</button></td></tr>'; });
+    h += '</table>'; }
+  h += '</div><div class="card"><h3>快速场景对照</h3><button class="btn primary" id="duoBtn">一键生成 商场店 vs 社区店（奶茶·40万）</button><div id="duoOut"></div></div>';
+  $("wCompare").innerHTML = h;
+  $("wCompare").querySelectorAll("[data-load]").forEach(b=>b.onclick=()=>{ P={...P,...plans[+b.dataset.load].P}; syncParamUI(); saveLS(); renderCalc(); });
+  $("wCompare").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{ plans.splice(+b.dataset.del,1); saveLS(); renderCompare(); });
+  $("wCompare").querySelectorAll("[data-ver]").forEach(b=>b.onclick=()=>{
+    const v=versions[+b.dataset.ver];
+    confirmDlg("回退到 "+new Date(v.t).toLocaleString("zh-CN")+" 的版本（"+v.note+"）？当前参数将被覆盖。", ()=>{ P={...P,...v.P}; syncParamUI(); saveLS(); renderCalc(); });
+  });
+  $("duoBtn").onclick = ()=>{
+    const saved={...P}; const out=[];
+    ["mall","community"].forEach(sk=>{ P={...saved, site:sk, cat:"milktea", budget:400000, area:25}; const r=calc();
+      out.push({n:SITES[sk].name, inv:r.e.invest, pr:r.mid.profit, pb:r.mid.payback, be:r.mid.beDaily}); });
+    P=saved;
+    $("duoOut").innerHTML = '<table style="margin-top:8px"><tr><th>点位</th><th class="num">总投入</th><th class="num">中性月净利</th><th class="num">回本</th><th class="num">盈亏平衡</th></tr>'+
+      out.map(o=>'<tr><td>'+esc(o.n)+'</td><td class="num">'+fmtW(o.inv)+'</td><td class="num">'+fmtW(o.pr)+'</td><td class="num">'+payTxt(o.pb)+'</td><td class="num">'+Math.ceil(o.be)+' 单/日</td></tr>').join("")+'</table>'+
+      '<p class="small muted">两点位客流均为模拟参考值；差异主要来自租金与客流规模。</p>';
+  };
+}
+function confirmDlg(text, ok){ $("dlgText").textContent=text; const d=$("confirmDlg");
+  $("dlgYes").onclick=()=>{ d.close(); ok(); }; $("dlgNo").onclick=()=>d.close(); d.showModal(); }
+
+/* ================= 长期记录 ================= */
+function addSnapshot(){
+  const {e,mid,pes}=calc();
+  history.push({ t:new Date().toISOString(), site:P.site, cat:P.cat, budget:P.budget, area:P.area,
+    invest:e.invest, revM:mid.revM, profit:mid.profit, payback:mid.payback===Infinity?null:+mid.payback.toFixed(1),
+    beDaily:+mid.beDaily.toFixed(1), pesProfit:pes.profit, P:{...P} });
+  saveLS(); renderHistory(); alert("快照已保存，可在「长期记录」查看趋势。");
+}
+function renderHistory(){
+  let h = '<div class="card"><h3>长期记录与趋势分析</h3><p class="small muted">每次保存快照都会在本机长期留存（localStorage），可导出CSV备份、导入恢复；记录跨天累积后即可观察参数调整对回报的影响轨迹。</p>'+
+    '<button class="btn primary" id="expBtn">导出记录CSV</button> <button class="btn" id="impBtn">导入CSV</button> <input type="file" id="impFile" accept=".csv" hidden> <button class="btn" id="clrBtn">清空记录</button></div>'+
+    '<div class="grid2"><div class="card"><h3>中性月净利趋势（元）</h3><div id="hProfit"></div></div>'+
+    '<div class="card"><h3>静态回本趋势（月，空值=难回本按60绘）</h3><div id="hPay"></div></div></div>'+
+    '<div class="card"><h3>快照明细（'+history.length+' 条）</h3><div style="overflow-x:auto"><table><tr><th>时间</th><th>品类/点位</th><th class="num">总投入</th><th class="num">月营收</th><th class="num">月净利</th><th class="num">回本(月)</th><th></th></tr>';
+  history.slice().reverse().forEach((r,ri)=>{ const i=history.length-1-ri;
+    h+='<tr><td class="small">'+esc(new Date(r.t).toLocaleString("zh-CN"))+'</td><td>'+esc(CATS[r.cat].name+" · "+SITES[r.site].name)+'</td><td class="num">'+fmtW(r.invest)+'</td><td class="num">'+fmtW(r.revM)+'</td><td class="num">'+fmtW(r.profit)+'</td><td class="num">'+(r.payback == null ? "难回本" : r.payback)+'</td><td><button class="btn sm" data-hload="'+i+'">载入参数</button> <button class="btn sm" data-hdel="'+i+'">删</button></td></tr>'; });
+  h += '</table></div></div>';
+  if(history.length>=2){
+    const first=history[0], last=history[history.length-1];
+    const dp=last.profit-first.profit;
+    h += '<div class="card"><h3>区间分析</h3><p style="font-size:13px">共 '+history.length+' 次测算，跨度 '+esc(new Date(first.t).toLocaleDateString("zh-CN"))+' → '+esc(new Date(last.t).toLocaleDateString("zh-CN"))+'。最近一次相对首次：月净利'+(dp>=0?"改善 ":"下降 ")+fmtW(Math.abs(dp))+'；'+
+      '最优快照月净利 '+fmtW(Math.max(...history.map(r=>r.profit)))+'，最差 '+fmtW(Math.min(...history.map(r=>r.profit)))+'。</p></div>';
+  }
+  $("histBox").innerHTML = h;
+  lineChart($("hProfit"), history.map(r=>({t:r.t.slice(0,10), v:Math.round(r.profit), label:new Date(r.t).toLocaleString("zh-CN")+" 净利"+fmtW(r.profit)})), {fmt:v=>fmtW(v)});
+  lineChart($("hPay"), history.map(r=>({t:r.t.slice(0,10), v:r.payback == null ? 60 : r.payback, label:new Date(r.t).toLocaleString("zh-CN")+" 回本"+(r.payback == null ? ">60" : r.payback)+"月"})), {fmt:v=>v+"月"});
+  $("expBtn").onclick = ()=>{
+    const head="时间,品类,点位,预算,面积,总投入,月营收,月净利,回本月,盈亏平衡单日,悲观月净利\n";
+    const body=history.map(r=>[r.t,CATS[r.cat].name,SITES[r.site].name,r.budget,r.area,Math.round(r.invest),Math.round(r.revM),Math.round(r.profit),r.payback == null ? "" : r.payback,r.beDaily,Math.round(r.pesProfit)].join(",")).join("\n");
+    const blob=new Blob(["\ufeff"+head+body],{type:"text/csv;charset=utf-8"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="测算长期记录.csv"; a.click(); URL.revokeObjectURL(a.href);
+  };
+  $("impBtn").onclick=()=>$("impFile").click();
+  $("impFile").onchange=ev=>{ const f=ev.target.files[0]; if(!f) return;
+    const rd=new FileReader(); rd.onload=()=>{ try{
+      const lines=String(rd.result).replace(/^\ufeff/,"").trim().split(/\r?\n/).slice(1);
+      let n=0; lines.forEach(l=>{ const c=l.split(","); if(c.length<11) return;
+        const catK=Object.keys(CATS).find(k=>CATS[k].name===c[1]), siteK=Object.keys(SITES).find(k=>SITES[k].name===c[2]);
+        if(!catK||!siteK) return;
+        history.push({t:c[0],cat:catK,site:siteK,budget:+c[3],area:+c[4],invest:+c[5],revM:+c[6],profit:+c[7],payback:c[8]?+c[8]:null,beDaily:+c[9],pesProfit:+c[10],P:{...P,cat:catK,site:siteK,budget:+c[3],area:+c[4]}}); n++; });
+      history.sort((a,b)=>a.t<b.t?-1:1); saveLS(); renderHistory(); alert("已导入 "+n+" 条记录。");
+    }catch(e){ alert("导入失败：文件格式不符。"); } }; rd.readAsText(f); ev.target.value=""; };
+  $("clrBtn").onclick=()=>confirmDlg("确定清空全部 "+history.length+" 条长期记录？建议先导出CSV备份。", ()=>{ history=[]; saveLS(); renderHistory(); });
+  $("histBox").querySelectorAll("[data-hload]").forEach(b=>b.onclick=()=>{ const r=history[+b.dataset.hload]; if(r.P){P={...P,...r.P};}else{P={...P,cat:r.cat,site:r.site,budget:r.budget,area:r.area};} syncParamUI(); saveLS(); renderCalc(); switchPage("pageCalc"); });
+  $("histBox").querySelectorAll("[data-hdel]").forEach(b=>b.onclick=()=>{ history.splice(+b.dataset.hdel,1); saveLS(); renderHistory(); });
+}
+
+/* ================= 客群画像 ================= */
+function renderCrowd(){
+  const d=CROWD.dims, pct=v=>(v*100).toFixed(1)+"%";
+  const ages=Object.entries(d["年龄"]).map(([k,v])=>[k.replace("占比",""),+(v*100).toFixed(1)]);
+  const cons=Object.entries(d["消费水平"]).map(([k,v])=>[k.replace("占比","")+"(1高4低)",+(v*100).toFixed(1)]);
+  const asset=Object.entries(d["资产等级"]).map(([k,v])=>[k.replace("占比","")+"(1高4低)",+(v*100).toFixed(1)]);
+  const edu=Object.entries(d["学历"]).map(([k,v])=>[k.replace("占比",""),+(v*100).toFixed(1)]);
+  $("crowdBox").innerHTML =
+    '<div class="kpis">'+kpi(fmtN(CROWD.devices),"7日去重到达设备数")+kpi("60.9%","19–29岁占比")+kpi(pct(d["性别"]["男占比"]),"男性占比")+kpi("71.3%","大众消费(等级4)")+'</div>'+
+    '<div class="callout"><b>演示样本</b> <span class="tag real">高德到达画像</span> 统计窗口 '+CROWD.window+'，范围：校区中心1公里圆形围栏；设备口径（去重设备数，非自然人），画像为网格人天加权。性别/年龄/学历/消费为设备推断标签，存在误差。</div>'+
+    '<div class="grid2"><div class="card"><h3>年龄结构（%）</h3><div id="cAge"></div></div>'+
+    '<div class="card"><h3>消费水平（%）</h3><div id="cCons"></div><p class="small muted">等级1最高、等级4最低；71.3%为大众消费 → 平价定位与校园客群匹配。</p></div>'+
+    '<div class="card"><h3>学历结构（%）</h3><div id="cEdu"></div></div>'+
+    '<div class="card"><h3>资产等级（%）</h3><div id="cAsset"></div></div></div>'+
+    '<div class="card"><h3>对开店的含义</h3><ul>'+
+    '<li>19–29岁合计60.9%：可优先调研青年顾客的茶饮、小吃和快餐需求；</li>'+
+    '<li>样本中男性占60.2%，餐量和口味偏好仍需到店访谈确认；</li>'+
+    '<li>大众消费占71.3%、高消费(等级1+2)仅10.1%：客单定价建议10–30元区间，可与周边实际菜单交叉核对；</li>'+
+    '<li>本科和硕士标签合计85.7%，可通过问卷了解顾客常用的消费渠道。</li></ul>'+
+    '<p class="small muted">以上为基于样本画像的模型解读，属经营建议而非确定结论。</p></div>';
+  bars($("cAge"), ages, {label:"年龄结构", suffix:"%", padL:88});
+  bars($("cCons"), cons, {label:"消费水平", suffix:"%", padL:110});
+  bars($("cEdu"), edu, {label:"学历", suffix:"%", padL:60});
+  bars($("cAsset"), asset, {label:"资产等级", suffix:"%", padL:110});
+}
+
+/* ================= 溯源 ================= */
+function renderTrace(){
+  $("traceBox").innerHTML =
+   '<div class="card"><h3>数据来源分级</h3><table><tr><th>数据</th><th>等级</th><th>来源与口径</th></tr>'+
+   '<tr><td>餐饮门店点位与业态分类（671家/678条记录）</td><td><span class="tag real">样本</span></td><td>高德围栏POI分类统计，样本标注日期 2026-12-27；校区中心1公里；含坐标与名称，同店多分类按记录计。</td></tr>'+
+   '<tr><td>到达客流与六维画像</td><td><span class="tag real">样本</span></td><td>高德到达画像，'+CROWD.window+'，去重设备69.6万台；日均值=÷7近似，设备≠自然人。</td></tr>'+
+   '<tr><td>校园人均消费锚点22元</td><td><span class="tag real">样本</span></td><td>样本中标注的价格中位数（482家有值门店），仅供演示。</td></tr>'+
+   '<tr><td>商场及社区客流、各点位租金</td><td><span class="tag sim">模拟</span></td><td>脱敏参考值，仅用于原型验证，签约前须实测。</td></tr>'+
+   '<tr><td>品类加盟费/设备/装修/人力/原料比</td><td><span class="tag sim">模拟</span></td><td>公开资料整理的参考区间中值，可在参数面板逐项覆盖。</td></tr>'+
+   '<tr><td>转化率/饱和系数/情景冲击</td><td><span class="tag sim">模型假设</span></td><td>公式见下方，基础转化率可调，饱和系数和情景系数为预设值。</td></tr></table></div>'+
+   '<div class="card"><h3>测算公式（全公开）</h3><ul>'+
+   '<li>有效转化率 = 品类基础转化率 × 经验系数(新手0.85/一般0.95/老手1.05) × 在店系数(全程1/部分0.95/托管0.9) × 竞争折减 1/(1+同品类门店数/饱和系数)</li>'+
+   '<li>日单量 = min(日均客流 × 有效转化率 × 情景系数, 面积×14单产能上限)；情景系数：乐观1.25 / 中性1 / 悲观0.72</li>'+
+   '<li>月营收 = 日单 × 客单价 × 30；月成本 = 营收×原料比 + 房租 + 人力 + 营收×6%水电杂费</li>'+
+   '<li>盈亏平衡日单 = (房租+人力) ÷ [30×客单价×(1−原料比−6%)]；静态回本(月) = 总投入 ÷ 月净利</li>'+
+   '<li>总投入 = 加盟费 + 设备 + 装修单价×面积 + 月租×押金月数 + 开办杂费</li></ul></div>'+
+   '<div class="card"><h3>合规与隐私</h3><ul><li>测算记录仅存于本机浏览器localStorage，不上传任何服务器；CSV导出由用户主动触发。</li>'+
+   '<li>默认展示离线点位示意图。联网底图按需加载高德 JS API，密钥仅用于当前页面。</li>'+
+   '<li>本工具不代替投资决策；演示样本存在设备口径与更新延迟（T-2）等固有限制。</li></ul></div>';
+}
+
+/* ================= 参数面板 ================= */
+function initParams(){
+  const box=$("paramBox");
+  const sel=(id,label,opts)=>'<div class="frow"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+opts.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join("")+'</select></div>';
+  const num=(id,label,ph)=>'<div class="frow"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="number" min="0" placeholder="'+ph+'"></div>';
+  box.innerHTML =
+   '<fieldset><legend>点位与品类</legend>'+
+   sel("pSite","点位模板",Object.entries(SITES).map(([k,v])=>[k,v.name]))+
+   sel("pCat","品类",Object.entries(CATS).map(([k,v])=>[k,v.name]))+
+   num("pBudget","总预算(元)","400000")+num("pArea","面积(㎡)","留空用品类默认")+'</fieldset>'+
+   '<fieldset><legend>用户画像</legend>'+
+   sel("pExp","经营经验",[["new","首次开店"],["some","开过店"],["pro","多年经验"]])+
+   sel("pPres","在店程度",[["full","全程在店"],["part","部分在店"],["none","托管"]])+
+   sel("pRisk","风险偏好",[["low","保守"],["mid","均衡"],["high","进取"]])+'</fieldset>'+
+   '<fieldset><legend>成本覆盖(留空用参考值)</legend>'+
+   num("pFee","加盟费(元)","品类参考")+num("pEquip","设备(元)","品类参考")+num("pDeco","装修(元/㎡)","品类参考")+
+   num("pRent","租金(元/㎡/月)","点位参考")+num("pLabor","月人力(元)","品类参考")+num("pMat","原料比(0-1)","品类参考")+'</fieldset>'+
+   '<fieldset><legend>营收覆盖</legend>'+num("pTicket","客单价(元)","品类参考")+num("pConv","基础转化率(0-1)","品类参考")+'</fieldset>'+
+   '<p class="small muted">风险偏好仅记录选择；托管未含代管费。所有参考值为标注模拟。</p>';
+  const bindNum=(id,key,parse)=>{ $(id).addEventListener("input",()=>{ const v=$(id).value.trim(); P[key]=v===""?null:(parse?parse(v):+v); saveLS(); renderCalc(); }); };
+  $("pSite").onchange=()=>{ P.site=$("pSite").value; saveLS(); renderCalc(); focusSite(); };
+  $("pCat").onchange=()=>{ P.cat=$("pCat").value; saveLS(); renderCalc(); applyCatFilterHint(); };
+  $("pExp").onchange=()=>{ P.exp=$("pExp").value; saveLS(); renderCalc(); };
+  $("pPres").onchange=()=>{ P.presence=$("pPres").value; saveLS(); renderCalc(); };
+  $("pRisk").onchange=()=>{ P.risk=$("pRisk").value; saveLS(); renderCalc(); };
+  bindNum("pBudget","budget"); bindNum("pArea","area");
+  bindNum("pFee","fee"); bindNum("pEquip","equip"); bindNum("pDeco","deco"); bindNum("pRent","rent"); bindNum("pLabor","labor");
+  bindNum("pMat","material",v=>Math.min(.9,Math.max(.05,+v))); bindNum("pTicket","ticket"); bindNum("pConv","conv",v=>Math.min(.5,+v));
+}
+function syncParamUI(){
+  $("pSite").value=P.site; $("pCat").value=P.cat; $("pExp").value=P.exp; $("pPres").value=P.presence; $("pRisk").value=P.risk;
+  $("pBudget").value=P.budget == null ? "" : P.budget; $("pArea").value=P.area == null ? "" : P.area;
+  [["pFee","fee"],["pEquip","equip"],["pDeco","deco"],["pRent","rent"],["pLabor","labor"],["pMat","material"],["pTicket","ticket"],["pConv","conv"]]
+    .forEach(([id,k])=>$(id).value = P[k] == null ? "" : P[k]);
+}
+
+/* ================= 对话助手 ================= */
+const FLOW=[
+ {key:"site", q:"想在哪类点位开店？校园店用的是南林大周边演示样本，商场/社区为模拟参考。", chips:[["campus","校园店(演示样本)"],["community","社区店"],["mall","商场店"]]},
+ {key:"cat", q:"做什么品类？", chips:Object.entries(CATS).map(([k,v])=>[k,v.name])},
+ {key:"budget", q:"总预算大概多少？（10万–150万常见）", chips:[["200000","20万"],["400000","40万"],["800000","80万"],["1200000","120万"]]},
+ {key:"exp", q:"你的开店经验？", chips:[["new","首次开店"],["some","开过店"],["pro","多年经验"]]},
+ {key:"presence", q:"你会全程在店吗？", chips:[["full","全程在店"],["part","部分在店"],["none","托管"]]},
+ {key:"risk", q:"风险偏好？", chips:[["low","保守"],["mid","均衡"],["high","进取"]]},
+];
+let flowIdx=0;
+function addMsg(role,text,chips){
+  const log=$("chatLog"); const d=document.createElement("div"); d.className="msg "+role; d.textContent=text; log.appendChild(d);
+  if(chips){ const q=document.createElement("div"); q.className="quick";
+    chips.forEach(([v,label])=>{ const b=document.createElement("button"); b.className="chip"; b.textContent=label;
+      b.onclick=()=>{ q.remove(); handleUser(label,v); }; q.appendChild(b); }); log.appendChild(q); }
+  log.scrollTop=log.scrollHeight;
+}
+function nextQuestion(){ if(flowIdx<FLOW.length){ const f=FLOW[flowIdx]; addMsg("bot",f.q,f.chips); }
+  else addMsg("bot","信息齐了！右侧已生成测算，看「总览判断」。随时说「换成咖啡」「预算60万」可改参数重算。"); }
+function applyAnswer(key,val){
+  if(key==="site"&&SITES[val]){P.site=val;return true;} if(key==="cat"&&CATS[val]){P.cat=val;return true;}
+  if(key==="budget"){P.budget=+val;return true;} if(key==="exp"){P.exp=val;return true;}
+  if(key==="presence"){P.presence=val;return true;} if(key==="risk"){P.risk=val;return true;} return false;
+}
+function parseFree(t){
+  const applied=[];
+  for(const [k,v] of Object.entries(CATS)) if(t.includes(v.name)||t.includes(v.name.slice(0,2))){P.cat=k;applied.push("品类="+v.name);break;}
+  for(const [k,v] of Object.entries(SITES)) if(t.includes(v.name.slice(0,2))){P.site=k;applied.push("点位="+v.name);break;}
+  const m=t.match(/(\d+(?:\.\d+)?)\s*万/); if(m){P.budget=Math.round(+m[1]*10000);applied.push("预算="+m[1]+"万");}
+  const a=t.match(/(\d+)\s*(?:㎡|平米|平方)/); if(a){P.area=+a[1];applied.push("面积="+a[1]+"㎡");}
+  if(t.includes("托管")){P.presence="none";applied.push("托管");}
+  if(t.includes("首次")||t.includes("新手")){P.exp="new";applied.push("首次开店");}
+  return applied;
+}
+function handleUser(text,val){
+  addMsg("user",text);
+  if(flowIdx<FLOW.length){
+    const cur=FLOW[flowIdx];
+    const key=val!==undefined?val:(applyAnswer(cur.key,text)?text:null);
+    if(key!==null&&applyAnswer(cur.key,key)){ flowIdx++; syncParamUI(); saveLS(); renderCalc(); nextQuestion(); return; }
+    const ap=parseFree(text);
+    if(ap.length){ syncParamUI(); saveLS(); renderCalc(); addMsg("bot","已记下："+ap.join("、")+"。"); nextQuestion(); return; }
+    addMsg("bot","没识别到有效信息，点下面选项或直接说「预算40万」这类短语。",FLOW[flowIdx].chips); return;
+  }
+  const ap=parseFree(text);
+  if(ap.length){ syncParamUI(); saveLS(); renderCalc(); addMsg("bot","已更新并重算：\n"+summaryLine()); }
+  else addMsg("bot","可以说「换成咖啡」「换商场店」「预算60万」，或直接改右侧参数面板。");
+}
+function summaryLine(){ const {e,mid}=calc(); return e.c.name+" · "+e.s.name+"：中性月净利 "+fmtW(mid.profit)+"，回本 "+payTxt(mid.payback)+"。"; }
+$("chatSend").onclick=()=>{ const v=$("chatText").value.trim(); if(v){$("chatText").value="";handleUser(v);} };
+$("chatText").addEventListener("keydown",e=>{ if(e.key==="Enter")$("chatSend").click(); });
+
+/* ================= 页面切换 ================= */
+function switchPage(id){
+  document.querySelectorAll(".page").forEach(p=>p.classList.toggle("on",p.id===id));
+  document.querySelectorAll("#navTabs button").forEach(b=>b.classList.toggle("on",b.dataset.page===id));
+  if(id==="pageMap"&&window.__map) setTimeout(()=>window.__map.resize&&window.__map.resize(),60);
+  if(id==="pageHistory") renderHistory();
+}
+document.querySelectorAll("#navTabs button").forEach(b=>b.onclick=()=>switchPage(b.dataset.page));
+$("goCalc").onclick=()=>switchPage("pageCalc");
+document.querySelectorAll("#calcTabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#calcTabs button").forEach(x=>x.classList.toggle("on",x===b));
+  ["wOverview","wInvest","wRevenue","wSens","wCompare"].forEach(w=>$(w).hidden=(w!==b.dataset.w));
+});
+
+/* ================= 地图 ================= */
+let map=null, storesLayer=null, candLayer=null, fenceOverlays=[], infoWin=null, selectedId=null;
+let catEnabled={}; Object.keys(CATCOLORS).forEach(k=>catEnabled[k]=true);
+let overlayClickPending=false, overlayClickTimer=null;
+const candList=[
+ {id:"cand-campus",n:"候选·校园店(校区中心示例)",x:CENTER[0],y:CENTER[1],real:true},
+ {id:"cand-community",n:"候选·社区店(模拟位置)",x:SITES.community.lng,y:SITES.community.lat,real:false},
+ {id:"cand-mall",n:"候选·商场店(模拟位置)",x:SITES.mall.lng,y:SITES.mall.lat,real:false},
+];
+function setMapStatus(msg,err){ const el=$("mapStatus"); if(!msg){el.style.display="none";return;} el.style.display="block"; el.textContent=msg; el.classList.toggle("err",!!err); }
+function featureClick(f){
+  if(window.MapTools&&MapTools.isMeasuring(map)) return;
+  overlayClickPending=true; clearTimeout(overlayClickTimer); overlayClickTimer=setTimeout(()=>overlayClickPending=false,0);
+  selectFeature(f);
+}
+function selectFeature(f){
+  selectedId=f.id;
+  const card=$("selCard");
+  const catCnt = f.c ? POIS.filter(p=>p.c===f.c).length : null;
+  card.innerHTML='<button class="x" id="selX" aria-label="关闭">✕</button><b>'+esc(f.n)+'</b><br>'+
+    (f.c?'<span class="tag">'+esc(f.c)+'</span> <span class="small muted">同类 '+catCnt+' 家</span><br>':'')+
+    (f.real===false?'<span class="tag sim">模拟位置</span>':'<span class="tag real">演示样本</span>')+
+    '<div class="small muted" style="margin-top:4px">'+(f.c?"点击「投资测算」可按该业态评估竞争。":"候选点位模板，可在测算页选用。")+'</div>';
+  card.style.display="block";
+  $("selX").onclick=clearSelection;
+  if(f.id.startsWith('cand-')){
+    const b=document.createElement('button'); b.className='btn sm primary'; b.textContent='使用该点位测算';
+    b.onclick=()=>{P.site=f.id.slice(5);syncParamUI();saveLS();renderCalc();switchPage('pageCalc')};card.append(b);
+  }
+  if(infoWin){ infoWin.setContent('<div style="font-size:12.5px;max-width:220px"><b>'+esc(f.n)+'</b>'+(f.c?'<br>'+esc(f.c):'')+'</div>'); infoWin.open(map,[f.x,f.y]); }
+}
+function clearSelection(){ selectedId=null; $("selCard").style.display="none"; if(infoWin)infoWin.close(); }
+function focusSite(){ const s=SITES[P.site]; if(map) map.setZoomAndCenter(15,[s.lng,s.lat]); }
+function applyCatFilterHint(){ /* 保留用户手动筛选，不强制改动 */ }
+function initMap(){
+  $("offline").hidden=true; $("map").hidden=false;
+  try{
+    if(typeof AMap==="undefined") throw new Error("地图SDK未加载（需联网）");
+    $("lyStores").onchange=$("lyCand").onchange=$("lyFence").onchange=null; $("baseSel").disabled=false; $("baseSel").value="vec"; Object.keys(catEnabled).forEach(c=>catEnabled[c]=true); $("lyFence").checked=true;
+    map=new AMap.Map("map",{showOversea:true,viewMode:"3D",pitch:0,zoom:15,center:CENTER,mapStyle:"amap://styles/whitesmoke"});
+    window.__map=map;
+    HTMLTheme.bindMap(map);
+    MapTools.bind(map,{viewMode:"3D"});
+    infoWin=new AMap.InfoWindow({offset:new AMap.Pixel(0,-8),closeWhenClickMap:false});
+    // 围栏（上下文图层）
+    const circle=new AMap.Circle({center:CENTER,radius:1000,strokeColor:"#1a73e8",strokeWeight:2,fillColor:"#1a73e8",fillOpacity:.05,bubble:true});
+    const centerMk=new AMap.CircleMarker({center:CENTER,radius:6,fillColor:"#1a73e8",fillOpacity:.9,strokeColor:"#fff",strokeWeight:1.5,bubble:true});
+    fenceOverlays=[circle,centerMk]; map.add(fenceOverlays);
+    // 门店图层
+    const entries=POIS.map(p=>{
+      const ov=new AMap.CircleMarker({center:[p.x,p.y],radius:4.5,fillColor:CATCOLORS[p.c]||"#888",fillOpacity:.85,strokeColor:"#fff",strokeWeight:.8,bubble:true,cursor:"pointer"});
+      ov.on("click",()=>featureClick(p));
+      return {id:p.id,data:p,overlay:ov};
+    });
+    storesLayer=createMapOverlayLayer({map,entries,expectedCount:POIS.length,
+      onChange(c){ $("storesCount").textContent="已挂载 "+c.mounted+"/"+c.total+" · 显示 "+c.visible;
+        $("lyStores").checked=c.enabled; $("lyStores").setAttribute("aria-checked",String(c.enabled));
+        if(selectedId&&!c.enabled) clearSelection(); }});
+    // 候选图层
+    const candEntries=candList.map(p=>{
+      const ov=new AMap.Marker({position:[p.x,p.y],bubble:true,cursor:"pointer",
+        content:'<div style="width:16px;height:16px;border-radius:50%;background:#e02b2b;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>',offset:new AMap.Pixel(-8,-8)});
+      ov.on("click",()=>featureClick(p));
+      return {id:p.id,data:p,overlay:ov};
+    });
+    candLayer=createMapOverlayLayer({map,entries:candEntries,expectedCount:candList.length,
+      onChange(c){ $("candCount").textContent=c.visible+"/"+c.total; $("lyCand").checked=c.enabled; $("lyCand").setAttribute("aria-checked",String(c.enabled)); }});
+    // 控件
+    $("lyStores").addEventListener("change",()=>storesLayer.setVisible($("lyStores").checked));
+    $("lyCand").addEventListener("change",()=>candLayer.setVisible($("lyCand").checked));
+    $("lyFence").addEventListener("change",()=>{ const on=$("lyFence").checked; $("lyFence").setAttribute("aria-checked",String(on));
+      fenceOverlays.forEach(o=>on?o.show():o.hide()); });
+    buildCatList();
+    // 底图切换
+    let sat=null,road=null;
+    $("baseSel").onchange=()=>{ const v=$("baseSel").value;
+      if(v==="vec"){ if(sat)map.remove(sat); if(road)map.remove(road); }
+      else { if(!sat) sat=new AMap.TileLayer.Satellite(); if(!road) road=new AMap.TileLayer.RoadNet();
+        map.add(sat); if(v==="satroad") map.add(road); else map.remove(road); } };
+    // 汇总区收起
+    $("sumToggle").onclick=()=>{ const a=$("mapSummary"), open=a.classList.toggle("collapsed")===false;
+      $("sumToggle").textContent=open?"收起汇总区":"展开汇总区"; $("sumToggle").setAttribute("aria-expanded",String(open));
+      setTimeout(()=>map.resize&&map.resize(),80); };
+    map.on("click",ev=>{ if(MapTools.isMeasuring(map)||overlayClickPending) return;
+      if(!ev.target||ev.target===map) clearSelection(); });
+    let ready=false;
+    map.on("complete",()=>{ if(!ready){ ready=true; setMapStatus(null); } });
+    setTimeout(()=>{ if(!ready) setMapStatus("底图仍在加载：请检查网络；业务点位已就绪。"); },9000);
+    // 业态结构小条
+    bars($("mixBars"), Object.entries(MIX).slice(0,6), {label:"业态结构", padL:64, suffix:" 条"});
+  }catch(err){
+    if(map){map.destroy();map=null;} offlineMode(); setMapStatus("底图加载失败，已恢复离线示意图。请检查网络和凭据。",true);
+  }
+}
+function buildCatList(){
+  const counts={}; POIS.forEach(p=>counts[p.c]=(counts[p.c]||0)+1);
+  const box=$("catList");
+  box.innerHTML=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([c,n])=>
+    '<label><input type="checkbox" data-cat="'+esc(c)+'" checked><span class="dot" style="background:'+(CATCOLORS[c]||"#888")+'"></span>'+esc(c)+'<span class="cnt">'+n+'</span></label>').join("");
+  box.querySelectorAll("[data-cat]").forEach(cb=>cb.addEventListener("change",()=>{
+    catEnabled[cb.dataset.cat]=cb.checked;
+    storesLayer.setFilter(p=>catEnabled[p.c]!==false);
+    if(selectedId){ const f=POIS.find(p=>p.id===selectedId); if(f&&catEnabled[f.c]===false) clearSelection(); }
+  }));
+}
+window.addEventListener("pagehide",()=>{ clearTimeout(overlayClickTimer);
+  if(map){ if(window.MapTools)MapTools.unbind(map); HTMLTheme.unbindMap(map); map.destroy(); map=null; } });
+
+/* ================= 启动 ================= */
+loadLS(); initParams(); syncParamUI(); renderCalc(); renderCrowd(); renderHistory(); renderTrace();
+addMsg("bot","你好，我是加盟开店测算助手。本版使用商圈演示样本：671家餐饮门店分类点位、7日到达客群画像（69.6万台设备）。先了解你的情况：");
+nextQuestion();
+function offlineMode(){
+  $("map").hidden=true; $("offline").hidden=false; setMapStatus(null);
+  $("connect").textContent="连接高德地图"; $("connect").disabled=false;
+  $("baseSel").disabled=true;
+  bars($("mixBars"),Object.entries(MIX).slice(0,6),{label:"业态结构",padL:64,suffix:" 条"});
+  const px=p=>400+(p.x-CENTER[0])*94200*.285, py=p=>325-(p.y-CENTER[1])*111200*.285;
+  const draw=()=>{
+    const pts=$("lyStores").checked?POIS.filter(p=>catEnabled[p.c]):[];
+    $("storesCount").textContent="显示 "+pts.length+" / "+POIS.length;
+    $("candCount").textContent=$("lyCand").checked?"3/3":"0/3";
+    const pin=p=>'<circle data-id="'+esc(p.id)+'" cx="'+px(p)+'" cy="'+py(p)+'" r="'+(p.c?4.2:8)+'" fill="'+(CATCOLORS[p.c]||"#b81341")+'" stroke="white" stroke-width="'+(p.c?1:2)+'"><title>'+esc(p.n)+'</title></circle>';
+    $("offline").innerHTML='<svg viewBox="0 0 800 660" aria-label="校区周边门店分布示意">'+
+      ($("lyFence").checked?'<circle cx="400" cy="325" r="285" fill="#deecff" fill-opacity=".55" stroke="#367cca" stroke-dasharray="6 4" stroke-width="1.5"/><circle cx="400" cy="325" r="142.5" fill="none" stroke="#a7c7e4"/><g fill="#406e98" font-size="11" text-anchor="middle"><text x="400" y="33">1 公里</text><text x="400" y="176">500 米</text></g>':'')+
+      pts.map(pin).join("")+($("lyCand").checked?candList.map((p,i)=>pin(p)+'<text x="'+(px(p)+(i===2?13:11))+'" y="'+(py(p)+5)+'" font-size="13" font-weight="bold" stroke="white" stroke-width="4" paint-order="stroke" fill="#852140">'+["校园店","社区店","商场店"][i]+'</text>').join(""):"")+
+      '<g font-size="12" fill="#496680"><text x="751" y="48" text-anchor="middle">↑ 北</text><text x="775" y="638" text-anchor="end">按样本坐标绘制 · 无道路底图</text></g></svg><div class="note"><b>南林大新庄校区</b><br>离线点位示意图 · 点击圆点查看详情</div>';
+  };
+  $("offline").onclick=e=>{const id=e.target.dataset.id; const p=id&&[...POIS,...candList].find(p=>p.id===id); if(p)selectFeature(p);else clearSelection()};
+  storesLayer={setFilter:draw}; buildCatList();
+  for(const id of ["lyStores","lyCand","lyFence"])$(id).onchange=()=>{$(id).setAttribute("aria-checked",String($(id).checked));clearSelection();draw()};
+  $("sumToggle").onclick=()=>{const open=!$("mapSummary").classList.toggle("collapsed");$("sumToggle").textContent=open?"收起汇总区":"展开汇总区";$("sumToggle").setAttribute("aria-expanded",String(open))};
+  draw();
+}
+$("connect").onclick=()=>{if(map){location.reload();return} $("keys").showModal()};
+$("cancelKeys").onclick=()=>{$("keys").close()};
+$("keys").onclose=()=>$("credentials").reset();
+$("credentials").onsubmit=e=>{
+  e.preventDefault();
+  const key=$("ak").value.trim(), code=$("sc").value.trim(); if(!key)return;
+  $("keys").close();clearSelection();switchPage("pageMap");$("connect").disabled=true;setMapStatus("正在加载高德地图…");
+  if(code)window._AMapSecurityConfig={securityJsCode:code};
+  const sc=document.createElement("script");
+  sc.src="https://webapi.amap.com/maps?v=2.0&key="+encodeURIComponent(key);
+  sc.onload=()=>{ $("connect").disabled=false;$("connect").textContent="返回离线示意图";initMap() };
+  sc.onerror=()=>{setMapStatus("高德地图未加载，请检查网络与凭据。",true);$("connect").disabled=false};
+  document.head.append(sc);
+};
+offlineMode();
+
+</script>
+</body>
+</html>
